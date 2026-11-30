@@ -51,6 +51,27 @@ const assert = require("node:assert/strict");
   for(const t of ["docx","pptx","xlsx","zip"]) assert.deepEqual(signatures[t].slice(0,4),[80,75,3,4]);
   assert.deepEqual(signatures.png.slice(0,8),[137,80,78,71,13,10,26,10]);
   await page.locator("#kcCreateClose").click();
+
+  // Skills & Resources Centre: local catalogue, search, save approval and offline policy.
+  if(viewport.width<820) await page.locator("#menu").click();
+  assert.equal(await page.locator("#kcSkillsNav").count(),1);
+  await page.locator("#kcSkillsNav").click();
+  await page.waitForFunction(()=>document.querySelectorAll("#kcResourceCentre .kc-resource-item").length>=20,{timeout:10000});
+  assert.ok(await page.getByRole("heading",{name:"Skills & Resources"}).isVisible());
+  assert.ok(await page.getByText("Saving stores a local bookmark only",{exact:false}).isVisible());
+  await page.locator("#kcResourceCentre input[type=search]").fill("llama.cpp");
+  assert.equal(await page.locator("#kcResourceCentre .kc-resource-item").count(),1);
+  await page.locator("#kcResourceCentre input[type=search]").fill("");
+  const saveRef=page.locator("#kcResourceCentre .kc-resource-save").first();
+  page.once("dialog",d=>d.accept());
+  await saveRef.click();
+  const savedCount=await page.evaluate(()=>JSON.parse(localStorage.getItem("keychat.skills-resource-centre.v1")||"[]").length);
+  assert.equal(savedCount,1);
+  assert.ok(await page.locator("#kcResourceCentre a[rel='noopener noreferrer'][target='_blank']").count()>0);
+  const policy=await page.evaluate(async()=>{const r=await fetch("skills/policy.json");return r.ok?await r.json():null});
+  assert.equal(policy.defaults.autoExecute,false);
+  assert.equal(policy.approval.requiredBeforeExecution,true);
+  await page.locator("#kcResourceCentre [aria-label='Close Skills & Resources']").click();
   assert.equal(errors.length,0,errors.join("\n"));
   console.log("PASS",viewport.width,"advanced features and project lifecycle");
   await page.close();
