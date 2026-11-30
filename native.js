@@ -117,6 +117,12 @@ if(security){
  check.onchange=async()=>{if(check.checked&&!confirm("Stop saving chat provider, relay and Workspace GitHub credentials? You will need to enter them again after reloading.")){check.checked=false;return}S.sessionCredentials=check.checked;await flush();};
  const refresh=()=>{check.checked=!!S.sessionCredentials};new MutationObserver(refresh).observe(q("#settings"),{attributes:true,attributeFilter:["data-page","class"]});
  wrap.append(label,detail);security.append(wrap);
+ const vault=mk("section","kc-v28-section"),vtitle=mk("b","","Encrypted credential vault"),vdetail=mk("p","","Provider keys, relay secrets, Workspace GitHub tokens, connector bearer tokens and sync tokens are encrypted on this device with AES-256-GCM. First use asks you to create a vault password. Keep the password and encrypted backup safe; the password cannot be recovered.");
+ const backupInput=mk("input");backupInput.type="file";backupInput.accept="application/json,.json";backupInput.hidden=true;
+ const exportBtn=btn("Export encrypted vault backup",async()=>{try{const data=await window.KCVault.exportBackup();const url=URL.createObjectURL(new Blob([data],{type:"application/json"})),a=mk("a");a.href=url;a.download="key-chat-credential-vault-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);toast("Encrypted vault backup exported")}catch(e){toast(e.message)}});
+ const importBtn=btn("Restore encrypted vault backup",()=>backupInput.click());
+ backupInput.onchange=async()=>{const file=backupInput.files?.[0];backupInput.value="";if(!file)return;if(file.size>2000000){toast("Vault backup exceeds 2 MB");return}try{const ok=await window.KCVault.importBackup(await file.text());if(ok){toast("Vault backup verified and restored. Reloading…");setTimeout(()=>location.reload(),500)}}catch(e){toast("Restore failed: "+e.message)}};
+ vault.append(vtitle,vdetail,exportBtn,importBtn,backupInput);security.append(vault);
 }
 // Keep workspace themes aligned with the selected main background without reading chat data.
 const theme=()=>{try{localStorage.setItem("kc-native-workspace-theme",document.documentElement.hasAttribute("data-light")?"light":"dark")}catch(_){}};
