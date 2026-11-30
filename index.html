@@ -1183,6 +1183,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" defer></script>
 <script src="kc-tools.js?v=4"></script>
+<script src="credential-vault.js?v=1"></script>
 <script>
 "use strict";
 /* ============ Provider catalogue ============
@@ -1282,6 +1283,14 @@ let saveT=null, useIDB=false;
 function save(){ clearTimeout(saveT); saveT=setTimeout(flush,250); }
 async function flush(){
   const snapshot=JSON.parse(JSON.stringify(S));
+  const hasSecrets=window.KCVault?.hasApp({keys:snapshot.keys,relayToken:snapshot.relay?.token,ghToken:snapshot.agent?.gh?.token});
+  if(hasSecrets){
+    const migrated=await window.KCVault.migrateApp({keys:snapshot.keys,relayToken:snapshot.relay?.token||"",ghToken:snapshot.agent?.gh?.token||""});
+    if(!migrated){toast("Credential vault is locked. Existing saved credentials were preserved.");return;}
+    for(const entry of Object.values(snapshot.keys||{}))if(entry&&typeof entry==="object")entry.key="";
+    if(snapshot.relay)snapshot.relay.token="";
+    if(snapshot.agent?.gh)snapshot.agent.gh.token="";
+  }
   if(S.sessionCredentials){
     for(const entry of Object.values(snapshot.keys||{}))if(entry&&typeof entry==="object")entry.key="";
     if(snapshot.relay)snapshot.relay.token="";
@@ -1314,6 +1323,29 @@ async function load(){
     const at=S.chain.map(e=>e.p).lastIndexOf("llm7"); if(!S.chain.some(e=>e.p==="llm7"&&e.m==="gpt-oss:20b")) S.chain.splice(at<0?S.chain.length:at+1,0,{p:"llm7",m:"gpt-oss:20b",on:true}); S.v=4;
   }
   try{ if(navigator.storage?.persist) navigator.storage.persist(); }catch{}
+  if(window.KCVault){
+    const restored=await window.KCVault.restore();
+    if(restored?.app){
+      if(restored.app.keys)S.keys=Object.assign({},S.keys||{},restored.app.keys);
+      if(restored.app.relayToken)S.relay.token=restored.app.relayToken;
+      if(restored.app.ghToken){S.agent=S.agent||{};S.agent.gh=Object.assign({repo:"",branch:"main"},S.agent.gh||{},{token:restored.app.ghToken});}
+    }
+    const secrets={keys:S.keys,relayToken:S.relay?.token||"",ghToken:S.agent?.gh?.token||""};
+    if(window.KCVault.hasApp(secrets)){
+      const migrated=await window.KCVault.migrateApp(secrets);
+      if(migrated){
+        const verified=window.KCVault.bundle.app||{};
+        S.keys=Object.assign({},S.keys||{},verified.keys||{});
+        if(verified.relayToken)S.relay.token=verified.relayToken;
+        if(verified.ghToken){S.agent=S.agent||{};S.agent.gh=Object.assign({},S.agent.gh||{},{token:verified.ghToken});}
+        const clean=JSON.parse(JSON.stringify(S));
+        for(const entry of Object.values(clean.keys||{}))if(entry&&typeof entry==="object")entry.key="";
+        if(clean.relay)clean.relay.token="";
+        if(clean.agent?.gh)clean.agent.gh.token="";
+        if(useIDB)await idb.set("state",clean);else localStorage.setItem(LSKEY,JSON.stringify(clean));
+      }
+    }
+  }
   if(useIDB) try{ localStorage.removeItem(LSKEY); }catch{}
   save();
 }
