@@ -155,5 +155,25 @@ for (const [name, buf] of Object.entries({ ...xe, ...de })) {
   ok(t.startsWith("<?xml") && !/&(?!amp;|lt;|gt;|quot;|apos;|#)/.test(t), `well-formed XML: ${name}`);
 }
 
+
+/* ---------- Skills & Resources Centre catalogue and policy ---------- */
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.join(__dirname, "..");
+const catalogue = JSON.parse(fs.readFileSync(path.join(root, "skills/catalog.json"), "utf8"));
+const policy = JSON.parse(fs.readFileSync(path.join(root, "skills/policy.json"), "utf8"));
+ok(catalogue.schemaVersion === 1 && Array.isArray(catalogue.items) && catalogue.items.length >= 20, "skills catalogue has a versioned curated inventory");
+const resourceIds = catalogue.items.map(x => x.id);
+ok(resourceIds.every(Boolean) && new Set(resourceIds).size === resourceIds.length, "skills catalogue IDs are present and unique");
+ok(catalogue.items.every(x => typeof x.name === "string" && typeof x.summary === "string" && /^https:\/\//.test(x.repository)), "catalogue entries have names, summaries and HTTPS sources");
+ok(catalogue.items.filter(x => x.kind === "skill").every(x => x.installable === false), "third-party skills are references, not auto-installable payloads");
+ok(policy.defaults.autoInstall === false && policy.defaults.autoExecute === false && policy.defaults.telemetry === false, "skills policy disables automatic installation, execution and telemetry");
+ok(policy.approval.requiredBeforeImport && policy.approval.requiredBeforeEnable && policy.approval.requiredBeforeExecution, "skills policy gates import, enablement and execution");
+ok(policy.isolation.untrustedSkillsAreDataOnly && policy.isolation.denyNetworkByDefault, "skills policy treats untrusted skills as data and denies network by default");
+const swSource = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+ok(swSource.includes('"skills/catalog.json"') && swSource.includes('"skills/policy.json"'), "service worker precaches catalogue and policy for offline access");
+const skillReadme = fs.readFileSync(path.join(root, "skills/README.md"), "utf8");
+ok(skillReadme.includes("does not fetch third-party skill files") && skillReadme.includes("metadata in local browser storage"), "skills documentation explains reference-only behavior");
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

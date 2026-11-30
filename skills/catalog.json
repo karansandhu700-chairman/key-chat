@@ -1,0 +1,314 @@
+{
+  "schemaVersion": 1,
+  "name": "KEY CHAT Skills & Resources Catalogue",
+  "description": "Curated discovery index for agent skills and software resources. Entries are references, not installed software.",
+  "updated": "2026-11-30",
+  "sources": [
+    {
+      "name": "skills.sh",
+      "url": "https://skills.sh/",
+      "kind": "skill-directory"
+    },
+    {
+      "name": "FMHY",
+      "url": "https://fmhy.net/",
+      "kind": "resource-directory"
+    }
+  ],
+  "items": [
+    {
+      "id": "skill-find-skills",
+      "name": "Find Skills",
+      "kind": "skill",
+      "category": "Skills",
+      "summary": "Discover and evaluate agent skills before importing them.",
+      "source": "Vercel Labs",
+      "repository": "https://github.com/vercel-labs/skills",
+      "directory": "https://skills.sh/",
+      "risk": "review-required",
+      "installable": false
+    },
+    {
+      "id": "skill-agent-browser",
+      "name": "Agent Browser",
+      "kind": "skill",
+      "category": "Browser automation",
+      "summary": "Browser automation workflows for agent-driven tasks.",
+      "source": "Vercel Labs",
+      "repository": "https://github.com/vercel-labs/agent-browser",
+      "directory": "https://skills.sh/",
+      "risk": "review-required",
+      "installable": false
+    },
+    {
+      "id": "skill-frontend-design",
+      "name": "Frontend Design",
+      "kind": "skill",
+      "category": "Design",
+      "summary": "Guidance for building polished, production-quality web interfaces.",
+      "source": "Anthropic",
+      "repository": "https://github.com/anthropics/skills",
+      "directory": "https://skills.sh/",
+      "risk": "review-required",
+      "installable": false
+    },
+    {
+      "id": "skill-react-best-practices",
+      "name": "React Best Practices",
+      "kind": "skill",
+      "category": "Coding",
+      "summary": "React and Next.js performance and implementation guidance.",
+      "source": "Vercel Labs",
+      "repository": "https://github.com/vercel-labs/agent-skills",
+      "directory": "https://skills.sh/",
+      "risk": "review-required",
+      "installable": false
+    },
+    {
+      "id": "skill-playwright",
+      "name": "Playwright",
+      "kind": "skill",
+      "category": "Testing",
+      "summary": "Browser automation and end-to-end testing guidance.",
+      "source": "Microsoft",
+      "repository": "https://github.com/microsoft/playwright",
+      "directory": "https://skills.sh/",
+      "risk": "review-required",
+      "installable": false
+    },
+    {
+      "id": "skill-design-mobile",
+      "name": "Design Mobile Apps",
+      "kind": "skill",
+      "category": "Design",
+      "summary": "Mobile application design and interaction guidance.",
+      "source": "Designed by AI",
+      "repository": "https://github.com/designed-by-ai/skills",
+      "directory": "https://skills.sh/",
+      "risk": "review-required",
+      "installable": false
+    },
+    {
+      "id": "skill-documents",
+      "name": "Document Skills",
+      "kind": "skill",
+      "category": "Documents",
+      "summary": "Document workflows including PDF, DOCX, XLSX and PPTX.",
+      "source": "Anthropic",
+      "repository": "https://github.com/anthropics/skills",
+      "directory": "https://skills.sh/",
+      "risk": "review-required",
+      "installable": false
+    },
+    {
+      "id": "ai-llama-cpp",
+      "name": "llama.cpp",
+      "kind": "software",
+      "category": "AI / Models",
+      "summary": "Local inference engine for quantized language models.",
+      "source": "ggml-org",
+      "repository": "https://github.com/ggml-org/llama.cpp",
+      "risk": "review-required"
+    },
+    {
+      "id": "ai-ollama",
+      "name": "Ollama",
+      "kind": "software",
+      "category": "AI / Models",
+      "summary": "Local model management and serving runtime; optional adapter.",
+      "source": "Ollama",
+      "repository": "https://github.com/ollama/ollama",
+      "risk": "review-required"
+    },
+    {
+      "id": "ai-localai",
+      "name": "LocalAI",
+      "kind": "software",
+      "category": "AI / Models",
+      "summary": "Self-hosted API-compatible inference and multimodal services.",
+      "source": "LocalAI",
+      "repository": "https://github.com/mudler/LocalAI",
+      "risk": "review-required"
+    },
+    {
+      "id": "agent-goose",
+      "name": "Goose",
+      "kind": "software",
+      "category": "Agents",
+      "summary": "Open-source agent framework to study for controlled tool use.",
+      "source": "Block",
+      "repository": "https://github.com/block/goose",
+      "risk": "review-required"
+    },
+    {
+      "id": "agent-openhands",
+      "name": "OpenHands",
+      "kind": "software",
+      "category": "Agents",
+      "summary": "Software development agent platform; use only with isolated runtime.",
+      "source": "OpenHands",
+      "repository": "https://github.com/All-Hands-AI/OpenHands",
+      "risk": "high-review"
+    },
+    {
+      "id": "coding-semgrep",
+      "name": "Semgrep",
+      "kind": "software",
+      "category": "Security",
+      "summary": "Static analysis and code security scanning.",
+      "source": "Semgrep",
+      "repository": "https://github.com/semgrep/semgrep",
+      "risk": "review-required"
+    },
+    {
+      "id": "coding-playwright",
+      "name": "Playwright",
+      "kind": "software",
+      "category": "Testing",
+      "summary": "Browser automation framework for repeatable UI tests.",
+      "source": "Microsoft",
+      "repository": "https://github.com/microsoft/playwright",
+      "risk": "review-required"
+    },
+    {
+      "id": "coding-podman",
+      "name": "Podman",
+      "kind": "software",
+      "category": "Agents",
+      "summary": "Container engine candidate for isolated tool execution.",
+      "source": "Containers",
+      "repository": "https://github.com/containers/podman",
+      "risk": "high-review"
+    },
+    {
+      "id": "docs-stirling",
+      "name": "Stirling PDF",
+      "kind": "software",
+      "category": "Documents",
+      "summary": "Self-hosted PDF manipulation and document workflows.",
+      "source": "Stirling Tools",
+      "repository": "https://github.com/Stirling-Tools/Stirling-PDF",
+      "risk": "review-required"
+    },
+    {
+      "id": "docs-ocrmypdf",
+      "name": "OCRmyPDF",
+      "kind": "software",
+      "category": "Documents",
+      "summary": "Add searchable OCR text layers to scanned PDFs.",
+      "source": "OCRmyPDF",
+      "repository": "https://github.com/ocrmypdf/OCRmyPDF",
+      "risk": "review-required"
+    },
+    {
+      "id": "docs-markitdown",
+      "name": "MarkItDown",
+      "kind": "software",
+      "category": "Documents",
+      "summary": "Convert common file formats into Markdown for analysis.",
+      "source": "Microsoft",
+      "repository": "https://github.com/microsoft/markitdown",
+      "risk": "review-required"
+    },
+    {
+      "id": "media-comfyui",
+      "name": "ComfyUI",
+      "kind": "software",
+      "category": "Media",
+      "summary": "Node-based local image and media generation workflows.",
+      "source": "Comfy Org",
+      "repository": "https://github.com/comfyanonymous/ComfyUI",
+      "risk": "high-review"
+    },
+    {
+      "id": "media-ffmpeg",
+      "name": "FFmpeg",
+      "kind": "software",
+      "category": "Media",
+      "summary": "Audio/video encoding, conversion and processing toolkit.",
+      "source": "FFmpeg",
+      "repository": "https://ffmpeg.org/",
+      "risk": "review-required"
+    },
+    {
+      "id": "automation-n8n",
+      "name": "n8n",
+      "kind": "software",
+      "category": "Automation",
+      "summary": "Workflow automation platform; self-hosting and credentials need review.",
+      "source": "n8n",
+      "repository": "https://github.com/n8n-io/n8n",
+      "risk": "high-review"
+    },
+    {
+      "id": "data-duckdb",
+      "name": "DuckDB",
+      "kind": "software",
+      "category": "Data",
+      "summary": "Embedded analytical database for local data workflows.",
+      "source": "DuckDB",
+      "repository": "https://github.com/duckdb/duckdb",
+      "risk": "review-required"
+    },
+    {
+      "id": "data-qdrant",
+      "name": "Qdrant",
+      "kind": "software",
+      "category": "Data",
+      "summary": "Vector database candidate for local semantic retrieval.",
+      "source": "Qdrant",
+      "repository": "https://github.com/qdrant/qdrant",
+      "risk": "review-required"
+    },
+    {
+      "id": "privacy-safeguard",
+      "name": "FMHY SafeGuard",
+      "kind": "software",
+      "category": "Security",
+      "summary": "Browser extension for site reputation warnings; inspect policy and lists.",
+      "source": "FMHY",
+      "repository": "https://github.com/fmhy/FMHY-SafeGuard",
+      "risk": "high-review"
+    },
+    {
+      "id": "privacy-filterlist",
+      "name": "FMHY Filterlist",
+      "kind": "software",
+      "category": "Security",
+      "summary": "Community-maintained filter lists; use only after policy review.",
+      "source": "FMHY",
+      "repository": "https://github.com/fmhy/FMHYFilterlist",
+      "risk": "high-review"
+    },
+    {
+      "id": "resource-fmhy-ai",
+      "name": "FMHY AI Directory",
+      "kind": "directory",
+      "category": "Research",
+      "summary": "Discover AI services and projects; listings are not security endorsements.",
+      "source": "FMHY",
+      "repository": "https://fmhy.net/ai",
+      "risk": "reference-only"
+    },
+    {
+      "id": "resource-fmhy-dev",
+      "name": "FMHY Developer Directory",
+      "kind": "directory",
+      "category": "Research",
+      "summary": "Discover developer tools, programming resources and infrastructure.",
+      "source": "FMHY",
+      "repository": "https://fmhy.net/developer-tools",
+      "risk": "reference-only"
+    },
+    {
+      "id": "resource-fmhy-privacy",
+      "name": "FMHY Privacy Directory",
+      "kind": "directory",
+      "category": "Research",
+      "summary": "Discover privacy, security and adblocking resources.",
+      "source": "FMHY",
+      "repository": "https://fmhy.net/privacy",
+      "risk": "reference-only"
+    }
+  ]
+}
