@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "mode": "local-discovery-only",
+  "defaults": {
+    "autoInstall": false,
+    "autoExecute": false,
+    "remoteFetchOnStartup": false,
+    "telemetry": false,
+    "externalNetworkForAgents": false
+  },
+  "approval": {
+    "requiredBeforeImport": true,
+    "requiredBeforeEnable": true,
+    "requiredBeforeExecution": true,
+    "requiredBeforeNetworkAccess": true,
+    "requiredBeforeFilesystemWrite": true
+  },
+  "catalogue": {
+    "storesMetadataOnly": true,
+    "maxSavedEntries": 100,
+    "allowedUrlSchemes": [
+      "https"
+    ],
+    "requireUniqueIds": true,
+    "rejectExecutablePayloads": true
+  },
+  "permissions": {
+    "default": [
+      "read-catalogue-metadata"
+    ],
+    "neverImplicitlyGrant": [
+      "filesystem-read",
+      "filesystem-write",
+      "process-spawn",
+      "shell",
+      "network",
+      "credentials",
+      "clipboard",
+      "camera",
+      "microphone"
+    ]
+  },
+  "isolation": {
+    "untrustedSkillsAreDataOnly": true,
+    "executableCodeMustBeReviewed": true,
+    "sandboxRequiredForCodeExecution": true,
+    "denyNetworkByDefault": true
+  },
+  "updates": {
+    "automatic": false,
+    "requireOwnerApproval": true,
+    "preservePreviousVersionForRollback": true
+  },
+  "privacy": {
+    "savedCatalogueIsLocalBrowserStorage": true,
+    "chatHistoryIsNotIncluded": true,
+    "credentialsAreNotRead": true,
+    "noAnalytics": true
+  },
+  "statusLabels": [
+    "DISCOVERED",
+    "SAVED_REFERENCE",
+    "REVIEW_REQUIRED",
+    "APPROVED_FOR_IMPORT",
+    "INSTALLED",
+    "ENABLED",
+    "QUARANTINED",
+    "REJECTED"
+  ],
+  "important": "Saving an entry in this catalogue bookmarks metadata only. It does not download, install, activate, or execute third-party skill files or software."
+}
