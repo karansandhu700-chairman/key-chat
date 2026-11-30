@@ -132,24 +132,79 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
  const card=make("div","card kc-resource-card"),header=make("div","hd"),heading=make("h2","", "Skills & Resources");
  heading.id="kcResourceTitle";const close=button("×","iconbtn",()=>sheet.classList.remove("show"));close.setAttribute("aria-label","Close Skills & Resources");
  header.append(heading,close);
- const body=make("div","bd"),intro=make("p","hint","Curated references from skills.sh, FMHY and trusted project repositories. Saving stores a local bookmark only; it does not install or execute third-party code.");
+ const body=make("div","bd"),intro=make("p","hint","Curated references plus the public skills.sh listing, all held inside this app. Install counts and trends are popularity, not safety \u2014 and \u201cno audit result\u201d means nobody has checked, not that it is clean. Saving stores a local bookmark only; it does not install or execute third-party code.");
  const search=make("input","field");search.type="search";search.placeholder="Search skills, tools and resources";search.setAttribute("aria-label","Search skills and resources");
  const controls=make("div","kc-resource-controls"),category=make("select","field");category.setAttribute("aria-label","Filter by category");
+ const order=make("select","field");order.setAttribute("aria-label","Order results");
+ for(const [v,t] of [["installs","Most installed"],["trending","Trending"],["name","Name"]]){const o=make("option","",t);o.value=v;order.append(o)}
  const all=make("option","", "All categories");all.value="";category.append(all);
  const tabs=make("div","seg"),list=make("div","kc-resource-list"),status=make("p","hint","Loading the local catalogue…");
  const savedKey="keychat.skills-resource-centre.v1";let items=[],mode="All";
+ const packs=new Map();
+ /* The FMHY link directory is big and is a list of other people's websites, so
+    it is fetched only when asked for and deliberately not precached: links are
+    of no use offline. */
+ let linksLoaded=false;
+ async function loadLinks(){
+  if(linksLoaded)return;
+  status.textContent="Loading the link directory\u2026";
+  try{
+   const r=await fetch(new URL("skills/directory.json",document.baseURI),{cache:"no-store"});
+   if(!r.ok)throw new Error("Link directory unavailable ("+r.status+")");
+   const d=await r.json();
+   if(d.schemaVersion!==1||!Array.isArray(d.items))throw new Error("Link directory format is invalid");
+   const have=new Set(items.map(x=>x.id));
+   for(const it of d.items)if(!have.has(it.id)&&safeUrl(it.repository)){items.push(it);have.add(it.id)}
+   const cats=new Set([...category.options].map(o=>o.value));
+   for(const c of [...new Set(d.items.map(x=>x.category).filter(Boolean))].sort())
+    if(!cats.has(c)){const o=make("option","",c);o.value=c;category.append(o)}
+   linksLoaded=true;
+  }catch(err){status.textContent=err.message;}
+ }
+ const installed=()=>{try{return (window.__keychat?.S?.plugins)||[]}catch(_){return []}};
+ const isInstalled=id=>installed().some(p=>p.id===id);
+ async function install(pk){
+  const S=window.__keychat?.S;
+  if(!S)return "Key Chat is still starting. Try again in a moment.";
+  S.plugins=S.plugins||[];
+  if(S.plugins.some(p=>p.id===pk.id))return null;
+  S.plugins.push({id:pk.id,pkg:pk.pkg,name:pk.name,files:Object.assign({},pk.files),on:true});
+  try{await window.__keychat.flush()}catch(_){}
+  return null;
+ }
+ async function uninstall(id){
+  const S=window.__keychat?.S;if(!S||!S.plugins)return;
+  S.plugins=S.plugins.filter(p=>p.id!==id);
+  try{await window.__keychat.flush()}catch(_){}
+ }
  const readSaved=()=>{try{const x=JSON.parse(localStorage.getItem(savedKey)||"[]");return Array.isArray(x)?x.filter(v=>v&&typeof v.id==="string"&&typeof v.name==="string").slice(0,100):[]}catch(_){return[]}};
  const writeSaved=x=>{try{localStorage.setItem(savedKey,JSON.stringify(x.slice(0,100)));return true}catch(_){status.textContent="Could not save locally. Browser storage may be unavailable or full.";return false}};
  const safeUrl=s=>{try{const u=new URL(s);return u.protocol==="https:"?u.href:null}catch(_){return null}};
  function render(){
   const query=search.value.trim().toLowerCase(),cat=category.value,saved=readSaved(),savedIds=new Set(saved.map(x=>x.id));
   list.replaceChildren();
-  const filtered=items.filter(x=>(mode==="All"||(mode==="Skills"&&x.kind==="skill")||(mode==="Tools"&&x.kind==="software")||(mode==="Directories"&&x.kind==="directory")||(mode==="Saved"&&savedIds.has(x.id)))&&(!cat||x.category===cat)&&(!query||[x.name,x.summary,x.category,x.source,x.repository].join(" ").toLowerCase().includes(query)));
-  status.textContent=filtered.length+" resources · local catalogue · no automatic downloads";
+  const filtered=items.filter(x=>(mode==="All"||(mode==="Official"&&x.official===true)||(mode==="Skills"&&x.kind==="skill")||(mode==="Tools"&&x.kind==="software")||(mode==="Links"&&x.kind==="directory")||(mode==="Saved"&&savedIds.has(x.id)))&&(!cat||x.category===cat)&&(!query||[x.name,x.summary,x.category,x.source,x.repository].join(" ").toLowerCase().includes(query)));
+  /* The catalogue holds the whole public listing, so rendering every match would
+     stall a phone. Show a page of them and say plainly how many were found. */
+  const by=order.value;
+  filtered.sort((a,b)=>{
+   if(by==="name")return a.name.localeCompare(b.name);
+   if(by==="trending"){const t=x=>typeof x.trend==="number"?x.trend:-1e9;return t(b)-t(a)}
+   return (b.installs||0)-(a.installs||0);
+  });
+  const CAP=60,shown=filtered.slice(0,CAP);
+  status.textContent=(filtered.length>CAP?"Showing "+CAP+" of "+filtered.length:filtered.length+" resources")+" · local catalogue · no automatic downloads";
   if(!filtered.length){list.append(make("p","hint","No matching resources."));return}
-  for(const item of filtered){
+  for(const item of shown){
    const article=make("article","kc-resource-item"),top=make("div","kc-resource-top"),name=make("b","",item.name),tag=make("span","kc-resource-tag",item.kind==="skill"?"Skill":item.kind==="directory"?"Directory":"Software");
-   top.append(name,tag);const desc=make("p","",item.summary),meta=make("p","kc-resource-meta",item.category+" · "+(item.source||"Community")+" · "+(item.risk||"review-required"));
+   top.append(name,tag);const desc=make("p","",item.summary);
+   const bits=[item.category,item.source||"Community",item.risk||"review-required"];
+   if(typeof item.installs==="number")bits.push(item.installs.toLocaleString()+" installs");
+   if(typeof item.trend==="number")bits.push((item.trend>0?"+":"")+item.trend+"% this fortnight");
+   /* A missing audit is not a pass. Say "no audit result", never "clean". */
+   bits.push(item.audit&&item.audit!=="unknown"?"audit: "+item.audit:"no audit result");
+   const meta=make("p","kc-resource-meta",bits.join(" · "));
+   if(item.official)tag.after(make("span","kc-resource-tag","Official"));
    const actions=make("div","kc-resource-actions"),repoUrl=safeUrl(item.repository),directoryUrl=safeUrl(item.directory);
    if(repoUrl){const a=make("a","kc-resource-link","Source repository");a.href=repoUrl;a.target="_blank";a.rel="noopener noreferrer";actions.append(a)}
    if(directoryUrl){const a=make("a","kc-resource-link","Find on skills.sh");a.href=directoryUrl;a.target="_blank";a.rel="noopener noreferrer";actions.append(a)}
@@ -162,12 +217,28 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
     const metadata={id:item.id,name:item.name,kind:item.kind,category:item.category,summary:item.summary,source:item.source||"",repository:repoUrl||"",savedAt:new Date().toISOString()};
     if(writeSaved([...current,metadata]))render();
    });
+   const pk=packs.get(item.id);
+   if(pk){
+    const have=isInstalled(pk.id);
+    const act=button(have?"Remove from Key Chat":"Add to Key Chat","kc-resource-install"+(have?" on":""),async()=>{
+     if(have){await uninstall(pk.id);render();return}
+     if(!confirm("Add "+pk.name+" to Key Chat?\n\nIts instructions will be sent with your messages so the model follows them. It is text only \u2014 no code is run.\n\nLicence: "+pk.licence))return;
+     const err=await install(pk);
+     if(err){status.textContent=err;return}
+     render();
+    });
+    act.setAttribute("data-install",pk.id);
+    actions.append(act);
+    const lic=make("span","kc-resource-meta","Text included under "+pk.licence);
+    actions.append(lic);
+   }
    actions.append(save);article.append(top,desc,meta,actions);list.append(article);
   }
+  if(filtered.length>CAP)list.append(make("p","hint","Narrow the search to see the rest. "+(filtered.length-CAP)+" more match."));
  }
- for(const name of ["All","Skills","Tools","Directories","Saved"])tabs.append(button(name,"kc-resource-tab"+(name===mode?" on":""),()=>{mode=name;for(const b of tabs.children)b.classList.toggle("on",b.textContent===mode);render()}));
- category.addEventListener("change",render);search.addEventListener("input",render);
- controls.append(category);body.append(intro,search,tabs,controls,status,list);
+ for(const name of ["All","Official","Skills","Tools","Links","Saved"])tabs.append(button(name,"kc-resource-tab"+(name===mode?" on":""),async()=>{mode=name;for(const b of tabs.children)b.classList.toggle("on",b.textContent===mode);if(name==="Links")await loadLinks();render()}));
+ category.addEventListener("change",render);order.addEventListener("change",render);search.addEventListener("input",render);
+ controls.append(category,order);body.append(intro,search,tabs,controls,status,list);
  card.append(header,body);sheet.append(card);document.body.append(sheet);
  sheet.addEventListener("click",e=>{if(e.target===sheet)sheet.classList.remove("show")});
  const launch=button("Skills & Resources","navitem");launch.id="kcSkillsNav";launch.addEventListener("click",async()=>{
@@ -178,6 +249,10 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
    if(!response.ok)throw new Error("Catalogue unavailable ("+response.status+")");
    const data=await response.json();
    if(data.schemaVersion!==1||!Array.isArray(data.items))throw new Error("Catalogue format is invalid");
+   try{
+    const pr=await fetch(new URL("skills/packs.json",document.baseURI),{cache:"no-store"});
+    if(pr.ok){const pd=await pr.json();if(pd.schemaVersion===1&&Array.isArray(pd.packs))for(const pk of pd.packs)packs.set(pk.id,pk)}
+   }catch(_){ /* the catalogue still works without installable packs */ }
    const seen=new Set();items=data.items.filter(x=>x&&typeof x.id==="string"&&!seen.has(x.id)&&typeof x.name==="string"&&typeof x.summary==="string"&&safeUrl(x.repository));items.forEach(x=>seen.add(x.id));
    for(const c of [...new Set(items.map(x=>x.category).filter(Boolean))].sort()){const o=make("option","",c);o.value=c;category.append(o)}
    render();

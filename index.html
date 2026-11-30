@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="local-only.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>KeyChat</title>
@@ -14,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="not all">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="vendor/github.min.css" media="not all">
+<link rel="stylesheet" href="vendor/github-dark.min.css">
 <style>
 :root{
   --bg:#ffffff; --bg2:#f9f9f9; --panel:#ffffff; --bubble:#f4f4f4; --text:#0d0d0d; --muted:#6b6b6b;
@@ -909,7 +910,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
 
 </style>
 <link rel="stylesheet" href="keychat-v28.css?v=1">
-<link rel="stylesheet" href="native.css?v=31">
+<link rel="stylesheet" href="native.css?v=35">
 <style>
 /* Focused shell: Chat is the product; secondary work lives behind Workspace. */
 .kc-premium-tools{display:none!important}
@@ -1179,9 +1180,9 @@ html[data-light] #kcCreateHub .kc-create-shell {
 
 <div class="toast" id="toast"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" defer></script>
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="vendor/highlight.min.js" defer></script>
 <script src="kc-tools.js?v=4"></script>
 <script src="credential-vault.js?v=1"></script>
 <script>
@@ -1413,8 +1414,8 @@ async function enhance(el){
   if(window.hljs) el.querySelectorAll("pre code").forEach(c=>{ try{ hljs.highlightElement(c); }catch{} });
   if(/\$\$|\\\(|\\\[|(^|[^\\$])\$[^\s$][^$\n]*\$/.test(el.textContent)){
     try{
-      katexReady ||= (loadCss("https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css"),
-        loadScript("https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js").then(()=>loadScript("https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js")));
+      katexReady ||= (loadCss("vendor/katex.min.css"),
+        loadScript("vendor/katex.min.js").then(()=>loadScript("vendor/katex-auto-render.min.js")));
       await katexReady;
       renderMathInElement(el,{delimiters:[{left:"$$",right:"$$",display:true},{left:"\\[",right:"\\]",display:true},{left:"\\(",right:"\\)",display:false},{left:"$",right:"$",display:false}],throwOnError:false,ignoredTags:["pre","code"]});
     }catch{}
@@ -1807,12 +1808,12 @@ async function shrinkDataUrl(src,max=1280,q=.82){
 }
 async function shrink(file){ const u=URL.createObjectURL(file); try{ return await shrinkDataUrl(u); } finally { URL.revokeObjectURL(u); } }
 async function pdfText(file){
-  if(!window.pdfjsLib){ await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"); pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
+  if(!window.pdfjsLib){ await loadScript("vendor/pdf.min.js"); pdfjsLib.GlobalWorkerOptions.workerSrc="vendor/pdf.worker.min.js"; }
   const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise; let out="";
   for(let p=1;p<=pdf.numPages&&out.length<120000;p++){ const tc=await (await pdf.getPage(p)).getTextContent(); out+=`\n--- page ${p} ---\n`+tc.items.map(i=>i.str).join(" "); }
   return out;
 }
-async function docxText(file){ if(!window.mammoth) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"); return (await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()})).value; }
+async function docxText(file){ if(!window.mammoth) await loadScript("vendor/mammoth.browser.min.js"); return (await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()})).value; }
 const LIMIT=60000;
 async function addFiles(files){
   for(const f of files){
@@ -2199,7 +2200,9 @@ $("#dismissInstall").onclick=()=>{ S.noInstall=true; save(); $("#installBanner")
 (async()=>{
   await load();
   if(/iPhone|iPad|iPod/.test(navigator.userAgent) && !standalone && !S.noInstall) $("#installBanner").classList.remove("hidden");
-  if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+  /* Browsers treat localhost as a secure context, so registering there too makes
+     the offline path testable instead of only existing in production. */
+  if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")) navigator.serviceWorker.register("sw.js").catch(()=>{});
   renderAll();
   window.__keychat={get S(){return S;}, PROVIDERS, candidates, isVision, flush, transcribe, generateImage, ready:true};
 })();
@@ -2854,6 +2857,8 @@ var homeGoal=false;
 </script>
 <script src="premium-features.js?v=34-ui-fix"></script><script src="keychat-v28.js?v=1"></script>
 <script src="native.js?v=31"></script>
+<script src="local-ai.js?v=1"></script>
+<script src="centres.js?v=2"></script>
 <script src="earn.js?v=1"></script>
 <script src="plans.js?v=1"></script>
 </body>
