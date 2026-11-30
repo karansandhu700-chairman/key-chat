@@ -146,7 +146,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
  function render(){
   const query=search.value.trim().toLowerCase(),cat=category.value,saved=readSaved(),savedIds=new Set(saved.map(x=>x.id));
   list.replaceChildren();
-  const filtered=items.filter(x=>(mode==="All"||(mode==="Skills"&&x.kind==="skill")||(mode==="Tools"&&x.kind==="software")||(mode==="Directories"&&x.kind==="directory")||(mode==="Saved"&&savedIds.has(x.id)))&&(!cat||x.category===cat)&&(!query||[x.name,x.summary,x.category,x.source,x.repository].join(" ").toLowerCase().includes(query)));
+  const filtered=items.filter(x=>(mode==="All"||(mode==="Official"&&x.official===true)||(mode==="Skills"&&x.kind==="skill")||(mode==="Tools"&&x.kind==="software")||(mode==="Directories"&&x.kind==="directory")||(mode==="Saved"&&savedIds.has(x.id)))&&(!cat||x.category===cat)&&(!query||[x.name,x.summary,x.category,x.source,x.repository].join(" ").toLowerCase().includes(query)));
   /* The catalogue holds the whole public listing, so rendering every match would
      stall a phone. Show a page of them and say plainly how many were found. */
   const by=order.value;
@@ -184,7 +184,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
   }
   if(filtered.length>CAP)list.append(make("p","hint","Narrow the search to see the rest. "+(filtered.length-CAP)+" more match."));
  }
- for(const name of ["All","Skills","Tools","Directories","Saved"])tabs.append(button(name,"kc-resource-tab"+(name===mode?" on":""),()=>{mode=name;for(const b of tabs.children)b.classList.toggle("on",b.textContent===mode);render()}));
+ for(const name of ["All","Official","Skills","Tools","Directories","Saved"])tabs.append(button(name,"kc-resource-tab"+(name===mode?" on":""),()=>{mode=name;for(const b of tabs.children)b.classList.toggle("on",b.textContent===mode);render()}));
  category.addEventListener("change",render);order.addEventListener("change",render);search.addEventListener("input",render);
  controls.append(category,order);body.append(intro,search,tabs,controls,status,list);
  card.append(header,body);sheet.append(card);document.body.append(sheet);

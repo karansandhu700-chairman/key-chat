@@ -126,6 +126,14 @@ const assert = require("node:assert/strict");
   const firstByTrend=await page.locator("#kcResourceCentre .kc-resource-item b").first().innerText();
   assert.notEqual(firstByInstalls,firstByTrend,"Trending did not reorder the list");
   await page.locator("#kcResourceCentre select[aria-label='Order results']").selectOption("installs");
+  // Official-only browsing: the tab must show first-party skills and nothing else.
+  await page.getByRole("button",{name:"Official",exact:true}).click();
+  await page.waitForTimeout(300);
+  const officialOnly=await page.evaluate(()=>[...document.querySelectorAll("#kcResourceCentre .kc-resource-item")]
+    .every(el=>[...el.querySelectorAll(".kc-resource-tag")].some(t=>t.textContent.trim()==="Official")));
+  assert.ok(officialOnly,"Official tab showed a skill without the official badge");
+  assert.ok(await page.locator("#kcResourceCentre .kc-resource-item").count()>0,"Official tab is empty");
+  await page.getByRole("button",{name:"All",exact:true}).click();
 
   await page.locator("#kcResourceCentre [aria-label='Close Skills & Resources']").click();
 
