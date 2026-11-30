@@ -1,0 +1,123 @@
+/* KEY CHAT — mobile design system refinement
+   Additive overrides only: preserve existing app behaviour and DOM contracts. */
+:root{
+  --kc-radius-sm:12px;
+  --kc-radius-md:18px;
+  --kc-radius-lg:26px;
+  --kc-focus:rgba(214,172,84,.72);
+}
+:focus-visible{
+  outline:2px solid var(--kc-focus)!important;
+  outline-offset:3px;
+}
+::selection{background:rgba(214,172,84,.28);color:var(--text)}
+body{
+  background:
+    radial-gradient(ellipse at 50% -18%,rgba(214,172,84,.075),transparent 42%),
+    var(--bg);
+}
+.main{isolation:isolate}
+.main::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.025),transparent 55%);
+}
+header{
+  min-height:58px;
+  border-bottom:1px solid rgba(214,172,84,.075);
+}
+.modelchip{
+  border:1px solid transparent;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.modelchip:active{transform:scale(.985)}
+.navitem,.chatrow,.iconbtn,.pill,.round,.chip,.btn{
+  transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease;
+}
+.navitem:active,.iconbtn:active,.pill:active,.round:active,.chip:active{transform:scale(.98)}
+.side{
+  box-shadow:12px 0 40px rgba(0,0,0,.12);
+}
+.chatrow.active{
+  box-shadow:inset 2px 0 0 var(--accent);
+}
+.thread{
+  scrollbar-width:thin;
+  scrollbar-color:rgba(214,172,84,.2) transparent;
+}
+.thread .col{width:min(100%,820px)}
+.msg.user .b{
+  border:1px solid rgba(214,172,84,.09);
+}
+.msg.ai .b{line-height:1.68}
+.composer{
+  padding-top:8px;
+}
+.composer .box{
+  width:min(100%,820px);
+  border-radius:26px;
+  transition:border-color .2s ease,box-shadow .2s ease,background .2s ease;
+}
+.composer .box:focus-within{
+  border-color:rgba(214,172,84,.38);
+  box-shadow:0 0 0 3px rgba(214,172,84,.055),var(--shadow);
+}
+.composer textarea{min-height:44px}
+.send{transition:transform .16s ease,filter .16s ease}
+.send:not(:disabled):active{transform:scale(.92)}
+.sheet .card{
+  border-top:1px solid rgba(214,172,84,.28);
+  box-shadow:0 -18px 60px rgba(0,0,0,.34);
+}
+.sheet .card .hd{
+  min-height:58px;
+}
+.sheet .card .bd{
+  overscroll-behavior:contain;
+}
+.btn{min-height:40px}
+.btn:active{transform:translateY(1px)}
+.field:focus-visible,.kin input:focus-visible{
+  border-color:var(--kc-focus);
+  box-shadow:0 0 0 3px rgba(214,172,84,.08);
+}
+@media(max-width:820px){
+  html,body{overscroll-behavior:none}
+  .app{min-height:100dvh}
+  .main{min-height:0}
+  header{
+    padding-left:max(12px,env(safe-area-inset-left));
+    padding-right:max(12px,env(safe-area-inset-right));
+    padding-bottom:9px;
+  }
+  .modelchip{font-size:16px;max-width:min(62vw,360px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .thread{padding-top:12px;padding-bottom:16px}
+  .thread .col{padding-left:18px;padding-right:18px}
+  .msg{margin:18px 0}
+  .msg.user .b{max-width:min(88%,520px);border-radius:22px 22px 7px 22px}
+  .composer{
+    padding-left:max(12px,env(safe-area-inset-left));
+    padding-right:max(12px,env(safe-area-inset-right));
+    padding-bottom:calc(max(10px,env(safe-area-inset-bottom)) + 6px);
+    background:linear-gradient(180deg,transparent,rgba(10,9,7,.28) 18%);
+  }
+  .composer .box{border-radius:25px;padding:8px}
+  .composer textarea{font-size:16px;line-height:1.5;max-height:30dvh}
+  .composer .row{gap:3px}
+  .round,.send{width:40px;height:40px}
+  .pill{height:38px}
+  .sheet .card{max-height:min(90dvh,900px);border-radius:24px 24px 0 0}
+  .sheet .card .hd{padding-top:16px}
+  .side{width:min(88vw,360px);padding-left:max(12px,env(safe-area-inset-left));}
+  .scrim{backdrop-filter:blur(3px)}
+  .empty{padding-left:18px;padding-right:18px}
+  .empty h1{font-size:clamp(24px,6vw,30px);letter-spacing:-.035em}
+  .chips{gap:7px}
+  .chip{padding:9px 13px}
+}
+@media(min-width:821px){
+  .side{width:292px}
+  .thread .col,.composer .box{max-width:820px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+}
