@@ -1284,14 +1284,17 @@ function save(){ clearTimeout(saveT); saveT=setTimeout(flush,250); }
 async function flush(){
   const snapshot=JSON.parse(JSON.stringify(S));
   const hasSecrets=window.KCVault?.hasApp({keys:snapshot.keys,relayToken:snapshot.relay?.token,ghToken:snapshot.agent?.gh?.token});
-  if(hasSecrets||window.KCVault?.unlocked){
-    const migrated=await window.KCVault.migrateApp({keys:snapshot.keys,relayToken:snapshot.relay?.token||"",ghToken:snapshot.agent?.gh?.token||""});
-    if(!migrated){toast("Credential vault is locked. Existing saved credentials were preserved.");return;}
+  if(S.sessionCredentials){
+    if(window.KCVault?.unlocked){
+      const cleared=await window.KCVault.migrateApp({keys:{},relayToken:"",ghToken:""});
+      if(!cleared){toast("Credential vault is locked. Existing saved credentials were preserved.");return;}
+    }
     for(const entry of Object.values(snapshot.keys||{}))if(entry&&typeof entry==="object")entry.key="";
     if(snapshot.relay)snapshot.relay.token="";
     if(snapshot.agent?.gh)snapshot.agent.gh.token="";
-  }
-  if(S.sessionCredentials){
+  }else if(hasSecrets||window.KCVault?.unlocked){
+    const migrated=await window.KCVault.migrateApp({keys:snapshot.keys,relayToken:snapshot.relay?.token||"",ghToken:snapshot.agent?.gh?.token||""});
+    if(!migrated){toast("Credential vault is locked. Existing saved credentials were preserved.");return;}
     for(const entry of Object.values(snapshot.keys||{}))if(entry&&typeof entry==="object")entry.key="";
     if(snapshot.relay)snapshot.relay.token="";
     if(snapshot.agent?.gh)snapshot.agent.gh.token="";
@@ -1326,13 +1329,13 @@ async function load(){
   let vaultMigrationOK=true;
   if(window.KCVault){
     const restored=await window.KCVault.restore();
-    if(restored?.app){
+    if(restored?.app&&!S.sessionCredentials){
       if(restored.app.keys)S.keys=Object.assign({},S.keys||{},restored.app.keys);
       if(restored.app.relayToken)S.relay.token=restored.app.relayToken;
       if(restored.app.ghToken){S.agent=S.agent||{};S.agent.gh=Object.assign({repo:"",branch:"main"},S.agent.gh||{},{token:restored.app.ghToken});}
     }
-    const secrets={keys:S.keys,relayToken:S.relay?.token||"",ghToken:S.agent?.gh?.token||""};
-    if(window.KCVault.hasApp(secrets)){
+    const secrets=S.sessionCredentials?{keys:{},relayToken:"",ghToken:""}:{keys:S.keys,relayToken:S.relay?.token||"",ghToken:S.agent?.gh?.token||""};
+    if(window.KCVault.hasApp(secrets)||window.KCVault.unlocked){
       const migrated=await window.KCVault.migrateApp(secrets);
       if(migrated){
         const verified=window.KCVault.bundle.app||{};
