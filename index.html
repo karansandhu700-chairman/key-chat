@@ -1284,21 +1284,23 @@ function save(){ clearTimeout(saveT); saveT=setTimeout(flush,250); }
 async function flush(){
   const snapshot=JSON.parse(JSON.stringify(S));
   const hasSecrets=window.KCVault?.hasApp({keys:snapshot.keys,relayToken:snapshot.relay?.token,ghToken:snapshot.agent?.gh?.token});
-  if(S.sessionCredentials){
-    if(window.KCVault?.unlocked){
-      const cleared=await window.KCVault.migrateApp({keys:{},relayToken:"",ghToken:""});
-      if(!cleared){toast("Credential vault is locked. Existing saved credentials were preserved.");return;}
+  try{
+    if(S.sessionCredentials){
+      if(window.KCVault?.unlocked){
+        const cleared=await window.KCVault.migrateApp({keys:{},relayToken:"",ghToken:""});
+        if(!cleared){toast("Credential vault is locked. Existing saved credentials were preserved.");return;}
+      }
+      for(const entry of Object.values(snapshot.keys||{}))if(entry&&typeof entry==="object")entry.key="";
+      if(snapshot.relay)snapshot.relay.token="";
+      if(snapshot.agent?.gh)snapshot.agent.gh.token="";
+    }else if(hasSecrets||window.KCVault?.unlocked){
+      const migrated=await window.KCVault.migrateApp({keys:snapshot.keys,relayToken:snapshot.relay?.token||"",ghToken:snapshot.agent?.gh?.token||""});
+      if(!migrated){toast("Credential vault is locked. Existing saved credentials were preserved.");return;}
+      for(const entry of Object.values(snapshot.keys||{}))if(entry&&typeof entry==="object")entry.key="";
+      if(snapshot.relay)snapshot.relay.token="";
+      if(snapshot.agent?.gh)snapshot.agent.gh.token="";
     }
-    for(const entry of Object.values(snapshot.keys||{}))if(entry&&typeof entry==="object")entry.key="";
-    if(snapshot.relay)snapshot.relay.token="";
-    if(snapshot.agent?.gh)snapshot.agent.gh.token="";
-  }else if(hasSecrets||window.KCVault?.unlocked){
-    const migrated=await window.KCVault.migrateApp({keys:snapshot.keys,relayToken:snapshot.relay?.token||"",ghToken:snapshot.agent?.gh?.token||""});
-    if(!migrated){toast("Credential vault is locked. Existing saved credentials were preserved.");return;}
-    for(const entry of Object.values(snapshot.keys||{}))if(entry&&typeof entry==="object")entry.key="";
-    if(snapshot.relay)snapshot.relay.token="";
-    if(snapshot.agent?.gh)snapshot.agent.gh.token="";
-  }
+  }catch(e){toast("Credential vault save failed; existing credentials were preserved. "+e.message);return}
   try{ if(useIDB){ await idb.set("state", snapshot); return; } }catch(e){ useIDB=false; }
   try{ localStorage.setItem(LSKEY, JSON.stringify(snapshot)); }
   catch(e){ toast("Couldn't save: storage is full. Delete some old chats."); }
