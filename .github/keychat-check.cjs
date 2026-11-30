@@ -24,7 +24,6 @@ const assert = require("node:assert/strict");
   });
   assert.deepEqual(archivedAfterReload,{token:"",repo:"example/repo",branch:"main",file:"preserve me"});
   await page.evaluate(()=>{let x=window.__keychat.S;x.chats=[{id:"test-a",title:"Existing chat",msgs:[{role:"user",content:"hello"},{role:"assistant",content:"```html\n<!doctype html><title>Launch board</title><h1>Ready</h1>\n```"}],updated:Date.now()},{id:"test-b",title:"Archived chat",msgs:[],archived:true,updated:Date.now()}];x.cur="test-a";renderAll();});
-[{id:"test-a",title:"Existing chat",msgs:[{role:"user",content:"hello"},{role:"assistant",content:"\`\`\`html\n<!doctype html><title>Launch board</title><h1>Ready</h1>\n\`\`\`"}],updated:Date.now()},{id:"test-b",title:"Archived chat",msgs:[],archived:true,updated:Date.now()}];x.cur="test-a";renderAll();});
   if(viewport.width<820)await page.locator("#menu").click();
   await page.locator('[data-chatmenu="test-a"]').click();page.once("dialog",d=>d.accept("Work"));await page.getByRole("button",{name:"Move to project"}).click();
   assert.ok(await page.getByRole("heading",{name:"Work",exact:true,level:6}).isVisible());
