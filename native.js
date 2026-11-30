@@ -129,7 +129,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
  const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
  const button=(text,cls,fn)=>{const b=make("button",cls,text);b.type="button";b.addEventListener("click",fn);return b};
  const sheet=make("section","sheet");sheet.id="kcResourceCentre";sheet.setAttribute("role","dialog");sheet.setAttribute("aria-modal","true");sheet.setAttribute("aria-labelledby","kcResourceTitle");
- const card=make("div","card kc-resource-card"),header=make("div","hd"),heading=make("b","", "Skills & Resources");
+ const card=make("div","card kc-resource-card"),header=make("div","hd"),heading=make("h2","", "Skills & Resources");
  heading.id="kcResourceTitle";const close=button("×","iconbtn",()=>sheet.classList.remove("show"));close.setAttribute("aria-label","Close Skills & Resources");
  header.append(heading,close);
  const body=make("div","bd"),intro=make("p","hint","Curated references from skills.sh, FMHY and trusted project repositories. Saving stores a local bookmark only; it does not install or execute third-party code.");
