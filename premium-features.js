@@ -27,7 +27,36 @@ async function verifySync(){try{await endpoint("GET");P.sync.lastVerified=Date.n
 async function pullSync(silent=false){try{const n=mergeRemote(await endpoint("GET"));P.sync.lastSync=Date.now();persist();renderSync();if(!silent)toast("Pulled "+n+" remote chats")}catch(e){if(!silent)toast("Pull failed: "+e.message)}}
 async function pushSync(silent=false){try{await endpoint("PUT",cleanState());P.sync.lastSync=Date.now();persist();renderSync();if(!silent)toast("Secure transport push complete")}catch(e){if(!silent)toast("Push failed: "+e.message)}}
 async function autoSync(){if(!P.sync.auto||!P.sync.lastVerified)return;await pullSync(true);await pushSync(true)}
-function openArtifact(a){const w=window.open("","_blank","noopener");if(!w)return toast("Allow pop-ups to open this version");w.document.open();w.document.write(a.code);w.document.close()}
+function openArtifact(a){
+  const existing=document.getElementById("kcArtifactPreview");
+  if(existing)existing.remove();
+  const overlay=document.createElement("div");
+  overlay.id="kcArtifactPreview";
+  Object.assign(overlay.style,{position:"fixed",inset:"0",zIndex:"2147483000",background:"rgba(4,8,18,.88)",display:"flex",flexDirection:"column",padding:"max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))",boxSizing:"border-box"});
+  const bar=document.createElement("div");
+  Object.assign(bar.style,{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"12px",padding:"10px 12px",background:"#111827",color:"#fff",borderRadius:"12px 12px 0 0",font:"600 14px system-ui"});
+  const label=document.createElement("span");label.textContent="Preview · "+String(a.title||"HTML artifact").slice(0,100);
+  const close=document.createElement("button");close.type="button";close.textContent="Close";close.setAttribute("aria-label","Close artifact preview");
+  Object.assign(close.style,{border:"0",borderRadius:"8px",padding:"9px 14px",background:"#d1a94b",color:"#111827",font:"600 14px system-ui",cursor:"pointer"});
+  bar.append(label,close);
+  const frame=document.createElement("iframe");
+  frame.title="Isolated HTML artifact preview";
+  frame.setAttribute("sandbox","allow-scripts");
+  frame.setAttribute("referrerpolicy","no-referrer");
+  frame.setAttribute("loading","eager");
+  Object.assign(frame.style,{width:"100%",height:"100%",minHeight:"0",flex:"1",border:"0",background:"#fff",borderRadius:"0 0 12px 12px"});
+  const policy="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; navigate-to 'none'";
+  const meta='<meta http-equiv="Content-Security-Policy" content="'+policy+'">';
+  const source=String(a.code||"");
+  const hasHead=/<head\b[^>]*>/i.test(source);
+  frame.srcdoc=hasHead?source.replace(/<head\b[^>]*>/i,m=>m+meta):'<!doctype html><html><head>'+meta+'</head><body>'+source+'</body></html>';
+  const dismiss=()=>{frame.srcdoc="";overlay.remove();document.removeEventListener("keydown",onKey)};
+  const onKey=e=>{if(e.key==="Escape")dismiss()};
+  close.addEventListener("click",dismiss);
+  overlay.addEventListener("click",e=>{if(e.target===overlay)dismiss()});
+  document.addEventListener("keydown",onKey);
+  overlay.append(bar,frame);document.body.appendChild(overlay);close.focus();
+}
 function renderArtifacts(){captureArtifacts();const list=$("#kcArtifactList");if(!list)return;const groups={};for(const a of P.artifacts)(groups[a.title]??=[]).push(a);list.innerHTML=Object.entries(groups).reverse().map(([title,vs])=>`<details class="kc-group"><summary>${esc(title)} <small>${vs.length} version${vs.length===1?"":"s"}</small></summary>${vs.slice().reverse().map(v=>`<div class="kc-row"><span><b>${esc(v.chatTitle)}</b><small>${new Date(v.created).toLocaleString()}</small></span><button data-open-art="${esc(v.finger)}">Open</button><button data-dl-art="${esc(v.finger)}">Export</button></div>`).join("")}</details>`).join("")||'<p class="kc-empty">No generated HTML artifacts yet.</p>'}
 function renderConnectors(){const list=$("#kcConnectorList");if(!list)return;list.innerHTML=P.connectors.map(c=>`<div class="kc-row"><span><b>${esc(c.name)}</b><small>${c.verified?"Connected · live request passed":"Not verified"}</small></span><button data-test-con="${c.id}">Test</button><button data-run-con="${c.id}" ${c.verified?"":"disabled"}>Run</button><button data-del-con="${c.id}">×</button></div>`).join("")||'<p class="kc-empty">No connectors configured.</p>'}
 async function callConnector(c,payload){const h={"Content-Type":"application/json","Accept":"application/json"};if(c.token)h.Authorization="Bearer "+c.token;const r=await fetch(c.url,{method:"POST",headers:h,body:JSON.stringify(payload)});if(!r.ok)throw Error("HTTP "+r.status);const type=r.headers.get("content-type")||"";return type.includes("json")?r.json():{text:await r.text()}}
