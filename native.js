@@ -122,3 +122,66 @@ if(security){
 const theme=()=>{try{localStorage.setItem("kc-native-workspace-theme",document.documentElement.hasAttribute("data-light")?"light":"dark")}catch(_){}};
 theme();new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:["data-light","data-bg"]});
 })();
+
+/* KEY CHAT Skills & Resources Centre: catalogue references only; never executes imported content. */
+(()=>{"use strict";
+ const nav=document.querySelector(".snav");if(!nav||document.getElementById("kcSkillsNav"))return;
+ const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+ const button=(text,cls,fn)=>{const b=make("button",cls,text);b.type="button";b.addEventListener("click",fn);return b};
+ const sheet=make("section","sheet");sheet.id="kcResourceCentre";sheet.setAttribute("role","dialog");sheet.setAttribute("aria-modal","true");sheet.setAttribute("aria-labelledby","kcResourceTitle");
+ const card=make("div","card kc-resource-card"),header=make("div","hd"),heading=make("b","", "Skills & Resources");
+ heading.id="kcResourceTitle";const close=button("×","iconbtn",()=>sheet.classList.remove("show"));close.setAttribute("aria-label","Close Skills & Resources");
+ header.append(heading,close);
+ const body=make("div","bd"),intro=make("p","hint","Curated references from skills.sh, FMHY and trusted project repositories. Saving stores a local bookmark only; it does not install or execute third-party code.");
+ const search=make("input","field");search.type="search";search.placeholder="Search skills, tools and resources";search.setAttribute("aria-label","Search skills and resources");
+ const controls=make("div","kc-resource-controls"),category=make("select","field");category.setAttribute("aria-label","Filter by category");
+ const all=make("option","", "All categories");all.value="";category.append(all);
+ const tabs=make("div","seg"),list=make("div","kc-resource-list"),status=make("p","hint","Loading the local catalogue…");
+ const savedKey="keychat.skills-resource-centre.v1";let items=[],mode="All";
+ const readSaved=()=>{try{const x=JSON.parse(localStorage.getItem(savedKey)||"[]");return Array.isArray(x)?x.filter(v=>v&&typeof v.id==="string"&&typeof v.name==="string").slice(0,100):[]}catch(_){return[]}};
+ const writeSaved=x=>{try{localStorage.setItem(savedKey,JSON.stringify(x.slice(0,100)));return true}catch(_){status.textContent="Could not save locally. Browser storage may be unavailable or full.";return false}};
+ const safeUrl=s=>{try{const u=new URL(s);return u.protocol==="https:"?u.href:null}catch(_){return null}};
+ function render(){
+  const query=search.value.trim().toLowerCase(),cat=category.value,saved=readSaved(),savedIds=new Set(saved.map(x=>x.id));
+  list.replaceChildren();
+  const filtered=items.filter(x=>(mode==="All"||(mode==="Skills"&&x.kind==="skill")||(mode==="Tools"&&x.kind==="software")||(mode==="Directories"&&x.kind==="directory")||(mode==="Saved"&&savedIds.has(x.id)))&&(!cat||x.category===cat)&&(!query||[x.name,x.summary,x.category,x.source,x.repository].join(" ").toLowerCase().includes(query)));
+  status.textContent=filtered.length+" resources · local catalogue · no automatic downloads";
+  if(!filtered.length){list.append(make("p","hint","No matching resources."));return}
+  for(const item of filtered){
+   const article=make("article","kc-resource-item"),top=make("div","kc-resource-top"),name=make("b","",item.name),tag=make("span","kc-resource-tag",item.kind==="skill"?"Skill":item.kind==="directory"?"Directory":"Software");
+   top.append(name,tag);const desc=make("p","",item.summary),meta=make("p","kc-resource-meta",item.category+" · "+(item.source||"Community")+" · "+(item.risk||"review-required"));
+   const actions=make("div","kc-resource-actions"),repoUrl=safeUrl(item.repository),directoryUrl=safeUrl(item.directory);
+   if(repoUrl){const a=make("a","kc-resource-link","Source repository");a.href=repoUrl;a.target="_blank";a.rel="noopener noreferrer";actions.append(a)}
+   if(directoryUrl){const a=make("a","kc-resource-link","Find on skills.sh");a.href=directoryUrl;a.target="_blank";a.rel="noopener noreferrer";actions.append(a)}
+   const savedItem=savedIds.has(item.id);
+   const save=button(savedItem?"Remove saved reference":"Save reference","kc-resource-save",()=>{
+    const current=readSaved();
+    if(savedItem){if(!confirm("Remove this saved reference from this browser?"))return;writeSaved(current.filter(x=>x.id!==item.id));render();return}
+    if(current.length>=100){status.textContent="Saved-reference limit reached (100). Remove an item first.";return}
+    if(!confirm("Save "+item.name+" as a local reference? This does not install or execute it."))return;
+    const metadata={id:item.id,name:item.name,kind:item.kind,category:item.category,summary:item.summary,source:item.source||"",repository:repoUrl||"",savedAt:new Date().toISOString()};
+    if(writeSaved([...current,metadata]))render();
+   });
+   actions.append(save);article.append(top,desc,meta,actions);list.append(article);
+  }
+ }
+ for(const name of ["All","Skills","Tools","Directories","Saved"])tabs.append(button(name,"kc-resource-tab"+(name===mode?" on":""),()=>{mode=name;for(const b of tabs.children)b.classList.toggle("on",b.textContent===mode);render()}));
+ category.addEventListener("change",render);search.addEventListener("input",render);
+ controls.append(category);body.append(intro,search,tabs,controls,status,list);
+ card.append(header,body);sheet.append(card);document.body.append(sheet);
+ sheet.addEventListener("click",e=>{if(e.target===sheet)sheet.classList.remove("show")});
+ const launch=button("Skills & Resources","navitem");launch.id="kcSkillsNav";launch.addEventListener("click",async()=>{
+  sheet.classList.add("show");search.value="";mode="All";for(const b of tabs.children)b.classList.toggle("on",b.textContent===mode);
+  if(items.length){render();return}
+  try{
+   const response=await fetch(new URL("skills/catalog.json",document.baseURI),{cache:"no-store"});
+   if(!response.ok)throw new Error("Catalogue unavailable ("+response.status+")");
+   const data=await response.json();
+   if(data.schemaVersion!==1||!Array.isArray(data.items))throw new Error("Catalogue format is invalid");
+   const seen=new Set();items=data.items.filter(x=>x&&typeof x.id==="string"&&!seen.has(x.id)&&typeof x.name==="string"&&typeof x.summary==="string"&&safeUrl(x.repository));items.forEach(x=>seen.add(x.id));
+   for(const c of [...new Set(items.map(x=>x.category).filter(Boolean))].sort()){const o=make("option","",c);o.value=c;category.append(o)}
+   render();
+  }catch(err){status.textContent=err.message+"; reconnect or refresh the app to retry.";list.replaceChildren()}
+ });
+ nav.append(launch);
+})();
