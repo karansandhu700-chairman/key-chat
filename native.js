@@ -113,7 +113,7 @@ const security=q('#settings [data-page="security"]');
 if(security){
  const wrap=mk("section","kc-v28-section"), label=mk("label"), check=mk("input");check.type="checkbox";check.id="kcSessionCredentials";
  label.append(check,document.createTextNode(" Keep chat credentials only for this session"));
- const detail=mk("p","","When enabled, chat provider keys, relay tokens and Workspace GitHub tokens are omitted from future saves. You must re-enter them after reloading. This does not encrypt existing data or change connector storage.");
+ const detail=mk("p","","When enabled, app provider keys, relay tokens and Workspace GitHub tokens are not retained across reloads. Connector and sync credentials remain protected by the encrypted vault.");
  check.onchange=async()=>{if(check.checked&&!confirm("Stop saving chat provider, relay and Workspace GitHub credentials? You will need to enter them again after reloading.")){check.checked=false;return}S.sessionCredentials=check.checked;await flush();};
  const refresh=()=>{check.checked=!!S.sessionCredentials};new MutationObserver(refresh).observe(q("#settings"),{attributes:true,attributeFilter:["data-page","class"]});
  wrap.append(label,detail);security.append(wrap);
