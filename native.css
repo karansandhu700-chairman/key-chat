@@ -105,3 +105,31 @@ html[data-bg="platinum"] #lock .pad button{background:#fff;color:#16171a;border:
  #kcResourceCentre .seg{overflow-x:auto}
  #kcResourceCentre .kc-resource-tab{flex:0 0 auto}
 }
+/* Centres hub */
+#kcCentres{z-index:126;padding:12px}
+#kcCentres .kc-centres-card{width:min(100%,820px);height:min(88dvh,900px);max-height:92dvh;border-radius:22px}
+#kcCentres .bd{display:flex;flex-direction:column;gap:10px}
+#kcCentres .bd>.hint{margin:0}
+.kc-centres-summary{font-variant-numeric:tabular-nums}
+.kc-centres-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kc-centre{min-width:0;border:1px solid var(--line);border-radius:14px;padding:13px;background:var(--panel);display:flex;flex-direction:column}
+.kc-centre-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kc-centre-num{font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:2px 6px}
+.kc-centre-top b{font-size:15px;line-height:1.35;flex:1 1 auto;min-width:0}
+.kc-centre-tag{font-size:11px;border:1px solid currentColor;border-radius:999px;padding:3px 7px;white-space:nowrap;color:var(--muted)}
+.kc-centre-ready .kc-centre-tag{color:#0a7d4b}
+.kc-centre-partial .kc-centre-tag{color:#9a6b00}
+.kc-centre-what{font-size:13px;line-height:1.45;margin:8px 0 0;overflow-wrap:anywhere}
+.kc-centre-note{font-size:12px;line-height:1.45;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}
+.kc-centre-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:auto;padding-top:10px}
+.kc-centre-go{min-height:44px;padding:9px 14px;border:1px solid var(--line);border-radius:11px;font-size:13px;font-weight:620;background:var(--raise2);color:var(--text)}
+.kc-centre-blocked{font-size:12px;color:var(--muted)}
+@media(prefers-color-scheme:dark){
+ .kc-centre-ready .kc-centre-tag{color:#4ade80}
+ .kc-centre-partial .kc-centre-tag{color:#e0b155}
+}
+@media(max-width:640px){
+ #kcCentres{padding:0;align-items:flex-end}
+ #kcCentres .kc-centres-card{width:100%;height:calc(100dvh - var(--safeT));max-height:100dvh;border-radius:18px 18px 0 0}
+ .kc-centres-list{grid-template-columns:1fr}
+}
