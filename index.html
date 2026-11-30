@@ -1288,14 +1288,14 @@ async function flush(){
   try{
     if(S.sessionCredentials){
       if(window.KCVault?.unlocked){
-        const cleared=await window.KCVault.migrateApp({keys:{},relayToken:"",ghToken:""});
+        const cleared=await window.KCVault.migrateApp({keys:{},relayToken:"",ghToken:"",preserveExisting:true});
         if(!cleared){toast("Credential vault is locked. Existing saved credentials were preserved.");return;}
       }
       for(const entry of Object.values(snapshot.keys||{}))if(entry&&typeof entry==="object")entry.key="";
       if(snapshot.relay)snapshot.relay.token="";
       if(snapshot.agent?.gh)snapshot.agent.gh.token="";
     }else if(hasSecrets||window.KCVault?.unlocked){
-      const migrated=await window.KCVault.migrateApp({keys:snapshot.keys,relayToken:snapshot.relay?.token||"",ghToken:snapshot.agent?.gh?.token||""});
+      const migrated=await window.KCVault.migrateApp({keys:snapshot.keys,relayToken:snapshot.relay?.token||"",ghToken:snapshot.agent?.gh?.token||"",preserveExisting:!!S.sessionCredentials});
       if(!migrated){toast("Credential vault is locked. Existing saved credentials were preserved.");return;}
       for(const entry of Object.values(snapshot.keys||{}))if(entry&&typeof entry==="object")entry.key="";
       if(snapshot.relay)snapshot.relay.token="";
@@ -1340,7 +1340,7 @@ async function load(){
       }
       const secrets=S.sessionCredentials?{keys:{},relayToken:"",ghToken:""}:{keys:S.keys,relayToken:S.relay?.token||"",ghToken:S.agent?.gh?.token||""};
       if(window.KCVault.hasApp(secrets)||window.KCVault.unlocked){
-        const migrated=await window.KCVault.migrateApp(secrets);
+        const migrated=await window.KCVault.migrateApp({...secrets,preserveExisting:!!S.sessionCredentials});
         if(migrated){
           const verified=window.KCVault.bundle.app||{};
           if(!S.sessionCredentials){S.keys=Object.assign({},S.keys||{},verified.keys||{});if(verified.relayToken)S.relay.token=verified.relayToken;if(verified.ghToken){S.agent=S.agent||{};S.agent.gh=Object.assign({},S.agent.gh||{},{token:verified.ghToken});}}
