@@ -140,6 +140,23 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
  const all=make("option","", "All categories");all.value="";category.append(all);
  const tabs=make("div","seg"),list=make("div","kc-resource-list"),status=make("p","hint","Loading the local catalogue…");
  const savedKey="keychat.skills-resource-centre.v1";let items=[],mode="All";
+ const packs=new Map();
+ const installed=()=>{try{return (window.__keychat?.S?.plugins)||[]}catch(_){return []}};
+ const isInstalled=id=>installed().some(p=>p.id===id);
+ async function install(pk){
+  const S=window.__keychat?.S;
+  if(!S)return "Key Chat is still starting. Try again in a moment.";
+  S.plugins=S.plugins||[];
+  if(S.plugins.some(p=>p.id===pk.id))return null;
+  S.plugins.push({id:pk.id,pkg:pk.pkg,name:pk.name,files:Object.assign({},pk.files),on:true});
+  try{await window.__keychat.flush()}catch(_){}
+  return null;
+ }
+ async function uninstall(id){
+  const S=window.__keychat?.S;if(!S||!S.plugins)return;
+  S.plugins=S.plugins.filter(p=>p.id!==id);
+  try{await window.__keychat.flush()}catch(_){}
+ }
  const readSaved=()=>{try{const x=JSON.parse(localStorage.getItem(savedKey)||"[]");return Array.isArray(x)?x.filter(v=>v&&typeof v.id==="string"&&typeof v.name==="string").slice(0,100):[]}catch(_){return[]}};
  const writeSaved=x=>{try{localStorage.setItem(savedKey,JSON.stringify(x.slice(0,100)));return true}catch(_){status.textContent="Could not save locally. Browser storage may be unavailable or full.";return false}};
  const safeUrl=s=>{try{const u=new URL(s);return u.protocol==="https:"?u.href:null}catch(_){return null}};
@@ -180,6 +197,21 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
     const metadata={id:item.id,name:item.name,kind:item.kind,category:item.category,summary:item.summary,source:item.source||"",repository:repoUrl||"",savedAt:new Date().toISOString()};
     if(writeSaved([...current,metadata]))render();
    });
+   const pk=packs.get(item.id);
+   if(pk){
+    const have=isInstalled(pk.id);
+    const act=button(have?"Remove from Key Chat":"Add to Key Chat","kc-resource-install"+(have?" on":""),async()=>{
+     if(have){await uninstall(pk.id);render();return}
+     if(!confirm("Add "+pk.name+" to Key Chat?\n\nIts instructions will be sent with your messages so the model follows them. It is text only \u2014 no code is run.\n\nLicence: "+pk.licence))return;
+     const err=await install(pk);
+     if(err){status.textContent=err;return}
+     render();
+    });
+    act.setAttribute("data-install",pk.id);
+    actions.append(act);
+    const lic=make("span","kc-resource-meta","Text included under "+pk.licence);
+    actions.append(lic);
+   }
    actions.append(save);article.append(top,desc,meta,actions);list.append(article);
   }
   if(filtered.length>CAP)list.append(make("p","hint","Narrow the search to see the rest. "+(filtered.length-CAP)+" more match."));
@@ -197,6 +229,10 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
    if(!response.ok)throw new Error("Catalogue unavailable ("+response.status+")");
    const data=await response.json();
    if(data.schemaVersion!==1||!Array.isArray(data.items))throw new Error("Catalogue format is invalid");
+   try{
+    const pr=await fetch(new URL("skills/packs.json",document.baseURI),{cache:"no-store"});
+    if(pr.ok){const pd=await pr.json();if(pd.schemaVersion===1&&Array.isArray(pd.packs))for(const pk of pd.packs)packs.set(pk.id,pk)}
+   }catch(_){ /* the catalogue still works without installable packs */ }
    const seen=new Set();items=data.items.filter(x=>x&&typeof x.id==="string"&&!seen.has(x.id)&&typeof x.name==="string"&&typeof x.summary==="string"&&safeUrl(x.repository));items.forEach(x=>seen.add(x.id));
    for(const c of [...new Set(items.map(x=>x.category).filter(Boolean))].sort()){const o=make("option","",c);o.value=c;category.append(o)}
    render();

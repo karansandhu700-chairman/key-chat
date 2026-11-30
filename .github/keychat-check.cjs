@@ -240,6 +240,62 @@ const assert = require("node:assert/strict");
     await page.locator("#kcCentresNav").click().catch(()=>{});
   }
 
+  // Principle: native skills. An installed skill must actually reach the model,
+  // and must not be sent when it is not installed. Anything else is a bookmark.
+  if(viewport.width<820){
+    const bodies=[];
+    const handler=async route=>{
+      const u=route.request().url();
+      if(u.startsWith("http://127.0.0.1:8765/")) return route.continue();
+      if(route.request().method()==="POST") bodies.push(route.request().postData()||"");
+      return route.fulfill({status:200,contentType:"application/json",
+        body:JSON.stringify({choices:[{message:{role:"assistant",content:"ok"}}]})});
+    };
+    await page.route("**/*",handler);
+    try{
+      // 1. not installed: the skill text must not be sent
+      await page.goto("http://127.0.0.1:8765/",{waitUntil:"domcontentloaded"});
+      await page.waitForFunction(()=>window.__keychat?.ready&&document.querySelector("[data-open-kc=artifacts]"),{timeout:20000});
+      if(await page.locator("#welcome.show").count()) await page.locator("#wGo").click();
+      await page.evaluate(async()=>{const S=window.__keychat.S;S.plugins=[];await window.__keychat.flush()});
+      bodies.length=0;
+      await page.fill("#input","hello");
+      await page.click("#sendBtn");
+      await page.waitForTimeout(5000);
+      assert.ok(bodies.length>0,"no provider request was made at all");
+      assert.ok(!/red .{0,3} green loop/i.test(bodies.join("\n")),"skill text was sent while no skill was installed");
+
+      // 2. installed: the same text must be present
+      const pk=await page.evaluate(async()=>{
+        const d=await (await fetch("skills/packs.json")).json();
+        const pack=d.packs.find(x=>x.pkg.endsWith("/tdd"));
+        const S=window.__keychat.S;S.plugins=[{id:pack.id,pkg:pack.pkg,name:pack.name,files:Object.assign({},pack.files),on:true}];
+        await window.__keychat.flush();
+        return {licence:pack.licence,source:pack.source,chars:pack.files[pack.pkg+"/SKILL.md"].length};
+      });
+      assert.ok(["MIT","Apache-2.0","BSD"].includes(pk.licence),"a pack was shipped under an unclear licence: "+pk.licence);
+      assert.ok(/^https:\/\/github\.com\//.test(pk.source),"a pack has no source attribution");
+      assert.ok(pk.chars>1000,"pack text looks truncated");
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.waitForFunction(()=>window.__keychat?.ready&&document.querySelector("[data-open-kc=artifacts]"),{timeout:20000});
+      if(await page.locator("#welcome.show").count()) await page.locator("#wGo").click();
+      bodies.length=0;
+      await page.fill("#input","hello again");
+      await page.click("#sendBtn");
+      await page.waitForTimeout(5000);
+      const sent=bodies.join("\n");
+      assert.ok(bodies.length>0,"no provider request after installing a skill");
+      assert.ok(/red .{0,3} green loop/i.test(sent),"installed skill never reached the model");
+      assert.ok(/"role":"system"/.test(sent),"skill text was not sent as a system message");
+    } finally {
+      await page.unroute("**/*",handler);
+      await page.evaluate(async()=>{try{const S=window.__keychat.S;S.plugins=[];await window.__keychat.flush()}catch(_){}}).catch(()=>{});
+      await page.goto("http://127.0.0.1:8765/",{waitUntil:"domcontentloaded"});
+      await page.waitForFunction(()=>window.__keychat?.ready&&document.querySelector("[data-open-kc=artifacts]"),{timeout:20000});
+      if(await page.locator("#welcome.show").count()) await page.locator("#wGo").click();
+    }
+  }
+
   // Centres hub: every tile must state a real status, and every action must open
   // a surface that exists. A tile that only renders proves nothing (PR #9 lesson).
   // Reload first: the previous block leaves the sidebar scrim over #menu. A fresh
