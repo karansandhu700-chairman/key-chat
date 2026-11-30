@@ -137,6 +137,50 @@ const assert = require("node:assert/strict");
 
   await page.locator("#kcResourceCentre [aria-label='Close Skills & Resources']").click();
 
+  // Principle: local-first and offline-capable. Loading the app must not reach
+  // any third-party host, and every library it renders with must be same-origin.
+  // Run once, at phone width: cutting the network and waiting for the worker is
+  // slow, and the result does not differ by viewport.
+  if(viewport.width<820){
+    const off=[];
+    const w=r=>{const u=r.url();if(!/^http:\/\/127\.0\.0\.1:8765\//.test(u)&&!/^data:|^blob:/.test(u))off.push(u)};
+    page.on("request",w);
+    await page.goto("http://127.0.0.1:8765/",{waitUntil:"domcontentloaded"});
+    await page.waitForTimeout(1200);
+    page.off("request",w);
+    assert.equal(off.length,0,"app load reached third-party hosts: "+off.join(", "));
+    const vendored=await page.evaluate(()=>({
+      marked: typeof window.marked!=="undefined",
+      purify: typeof window.DOMPurify!=="undefined",
+      hljs: typeof window.hljs!=="undefined",
+      cdn: [...document.querySelectorAll("script[src],link[href]")]
+             .map(e=>e.src||e.href).filter(u=>/^https?:\/\//.test(u)&&!u.startsWith("http://127.0.0.1:8765/"))
+    }));
+    assert.ok(vendored.marked&&vendored.purify&&vendored.hljs,"render libraries did not load from vendor/");
+    assert.deepEqual(vendored.cdn,[],"page still references an external asset: "+vendored.cdn.join(", "));
+
+    // Now cut the network entirely and reload: the app must still come up and
+    // still render markdown, which is what "offline-capable" has to mean.
+    // Cut the network entirely and reload: the app must still come up and still
+    // render markdown, which is what "offline-capable" has to mean.
+    await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+    await page.goto("http://127.0.0.1:8765/",{waitUntil:"domcontentloaded"});
+    assert.ok(await page.evaluate(()=>!!navigator.serviceWorker.controller),"service worker never took control");
+    await page.context().setOffline(true);
+    try{
+      await page.reload({waitUntil:"domcontentloaded",timeout:20000});
+      const o=await page.evaluate(()=>({booted:!!document.querySelector("#menu"),
+        marked:typeof window.marked!=="undefined",hljs:typeof window.hljs!=="undefined"}));
+      assert.ok(o.booted,"app did not boot with the network off");
+      assert.ok(o.marked&&o.hljs,"render libraries unavailable offline");
+    } finally {
+      await page.context().setOffline(false);
+      await page.goto("http://127.0.0.1:8765/",{waitUntil:"domcontentloaded"});
+      await page.waitForFunction(()=>window.__keychat?.ready&&document.querySelector("[data-open-kc=artifacts]"),{timeout:20000});
+      if(await page.locator("#welcome.show").count()) await page.locator("#wGo").click();
+    }
+  }
+
   // Centres hub: every tile must state a real status, and every action must open
   // a surface that exists. A tile that only renders proves nothing (PR #9 lesson).
   // Reload first: the previous block leaves the sidebar scrim over #menu. A fresh
