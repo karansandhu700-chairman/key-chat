@@ -71,6 +71,27 @@ const assert = require("node:assert/strict");
   const policy=await page.evaluate(async()=>{const r=await fetch("skills/policy.json");return r.ok?await r.json():null});
   assert.equal(policy.defaults.autoExecute,false);
   assert.equal(policy.approval.requiredBeforeExecution,true);
+  // The whole public listing ships with the app. Opening it must not call
+  // skills.sh, GitHub or anything else: nothing leaves Key Chat.
+  const offsite=[];
+  const watch=r=>{const u=r.url();if(!/^http:\/\/127\.0\.0\.1:8765\//.test(u)&&!/^data:|^blob:/.test(u))offsite.push(u)};
+  page.on("request",watch);
+  await page.locator("#kcResourceCentre input[type=search]").fill("playwright");
+  await page.waitForTimeout(400);
+  await page.locator("#kcResourceCentre input[type=search]").fill("");
+  await page.waitForTimeout(400);
+  page.off("request",watch);
+  assert.equal(offsite.length,0,"Skills Centre called offsite: "+offsite.join(", "));
+  const catalogue=await page.evaluate(async()=>{const r=await fetch("skills/catalog.json");const d=await r.json();
+    return {total:d.items.length, listed:d.items.filter(x=>x.category==="Directory listing").length,
+            curated:d.items.filter(x=>x.category!=="Directory listing").length,
+            executable:d.items.filter(x=>x.installable===true).length};});
+  assert.ok(catalogue.total>=500,"catalogue should carry the public listing, got "+catalogue.total);
+  assert.ok(catalogue.curated>=20,"curated entries lost");
+  assert.equal(catalogue.executable,0,"no catalogue entry may be marked installable");
+  // Rendering is capped so a phone is not asked to paint hundreds of cards.
+  assert.ok(await page.locator("#kcResourceCentre .kc-resource-item").count()<=60,"render cap not applied");
+
   await page.locator("#kcResourceCentre [aria-label='Close Skills & Resources']").click();
 
   // Centres hub: every tile must state a real status, and every action must open

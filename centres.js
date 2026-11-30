@@ -44,8 +44,8 @@
    action:null},
 
   {n:"03",name:"Skills & Resources Centre",status:"ready",
-   what:"A searchable catalogue of agent skills and tools from skills.sh, FMHY and project repositories.",
-   note:"Saving stores a bookmark in this browser. It never downloads or runs third-party code.",
+   what:"567 skills and tools \u2014 the public skills.sh listing plus curated entries from FMHY and project repositories.",
+   note:"The whole catalogue ships inside the app, so searching it sends nothing anywhere. Saving stores a bookmark in this browser. It never downloads or runs third-party code.",
    action:"Open",run:()=>clickNav("kcSkillsNav")},
 
   {n:"04",name:"Developer Studio",status:"partial",

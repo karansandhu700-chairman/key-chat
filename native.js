@@ -145,11 +145,18 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
   const query=search.value.trim().toLowerCase(),cat=category.value,saved=readSaved(),savedIds=new Set(saved.map(x=>x.id));
   list.replaceChildren();
   const filtered=items.filter(x=>(mode==="All"||(mode==="Skills"&&x.kind==="skill")||(mode==="Tools"&&x.kind==="software")||(mode==="Directories"&&x.kind==="directory")||(mode==="Saved"&&savedIds.has(x.id)))&&(!cat||x.category===cat)&&(!query||[x.name,x.summary,x.category,x.source,x.repository].join(" ").toLowerCase().includes(query)));
-  status.textContent=filtered.length+" resources · local catalogue · no automatic downloads";
+  /* The catalogue holds the whole public listing, so rendering every match would
+     stall a phone. Show a page of them and say plainly how many were found. */
+  const CAP=60,shown=filtered.slice(0,CAP);
+  status.textContent=(filtered.length>CAP?"Showing "+CAP+" of "+filtered.length:filtered.length+" resources")+" · local catalogue · no automatic downloads";
   if(!filtered.length){list.append(make("p","hint","No matching resources."));return}
-  for(const item of filtered){
+  for(const item of shown){
    const article=make("article","kc-resource-item"),top=make("div","kc-resource-top"),name=make("b","",item.name),tag=make("span","kc-resource-tag",item.kind==="skill"?"Skill":item.kind==="directory"?"Directory":"Software");
-   top.append(name,tag);const desc=make("p","",item.summary),meta=make("p","kc-resource-meta",item.category+" · "+(item.source||"Community")+" · "+(item.risk||"review-required"));
+   top.append(name,tag);const desc=make("p","",item.summary);
+   const bits=[item.category,item.source||"Community",item.risk||"review-required"];
+   if(typeof item.installs==="number")bits.push(item.installs.toLocaleString()+" installs");
+   const meta=make("p","kc-resource-meta",bits.join(" · "));
+   if(item.official)tag.after(make("span","kc-resource-tag","Official"));
    const actions=make("div","kc-resource-actions"),repoUrl=safeUrl(item.repository),directoryUrl=safeUrl(item.directory);
    if(repoUrl){const a=make("a","kc-resource-link","Source repository");a.href=repoUrl;a.target="_blank";a.rel="noopener noreferrer";actions.append(a)}
    if(directoryUrl){const a=make("a","kc-resource-link","Find on skills.sh");a.href=directoryUrl;a.target="_blank";a.rel="noopener noreferrer";actions.append(a)}
@@ -164,6 +171,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
    });
    actions.append(save);article.append(top,desc,meta,actions);list.append(article);
   }
+  if(filtered.length>CAP)list.append(make("p","hint","Narrow the search to see the rest. "+(filtered.length-CAP)+" more match."));
  }
  for(const name of ["All","Skills","Tools","Directories","Saved"])tabs.append(button(name,"kc-resource-tab"+(name===mode?" on":""),()=>{mode=name;for(const b of tabs.children)b.classList.toggle("on",b.textContent===mode);render()}));
  category.addEventListener("change",render);search.addEventListener("input",render);
