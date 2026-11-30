@@ -1295,6 +1295,15 @@ async function flush(){
     for(const entry of Object.values(snapshot.keys||{}))if(entry&&typeof entry==="object")entry.key="";
     if(snapshot.relay)snapshot.relay.token="";
     if(snapshot.agent?.gh)snapshot.agent.gh.token="";
+    // Archived Studio projects retain their own GitHub configuration.
+    // Scrub each archived token from the persisted snapshot as well.
+    if(Array.isArray(snapshot.agentList)){
+      for(const project of snapshot.agentList){
+        if(project&&typeof project==="object"&&project.gh&&typeof project.gh==="object"){
+          project.gh={...project.gh,token:""};
+        }
+      }
+    }
   }
   try{ if(useIDB){ await idb.set("state", snapshot); return; } }catch(e){ useIDB=false; }
   try{ localStorage.setItem(LSKEY, JSON.stringify(snapshot)); }

@@ -9,7 +9,21 @@ const assert = require("node:assert/strict");
   await page.goto("http://127.0.0.1:8765/",{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>window.__keychat?.ready&&document.querySelector("[data-open-kc=artifacts]"),{timeout:20000});
   if(await page.locator("#welcome.show").count()) await page.locator("#wGo").click();
-  await page.evaluate(()=>{let x=window.__keychat.S;x.chats=[{id:"test-a",title:"Existing chat",msgs:[{role:"user",content:"hello"},{role:"assistant",content:"\`\`\`html\n<!doctype html><title>Launch board</title><h1>Ready</h1>\n\`\`\`"}],updated:Date.now()},{id:"test-b",title:"Archived chat",msgs:[],archived:true,updated:Date.now()}];x.cur="test-a";renderAll();});
+  // KC-S02.3-A: session-only saves must scrub archived Studio GitHub credentials.
+  await page.evaluate(async()=>{
+   const s=window.__keychat.S;
+   s.sessionCredentials=true;
+   s.agentList=[{id:"kc-s02-3a-archived",title:"Archived Studio test",gh:{repo:"example/repo",branch:"main",token:"KC_S02_TEST_SECRET"},files:{"README.md":"preserve me"},msgs:[]}];
+   await window.__keychat.flush();
+  });
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.waitForFunction(()=>window.__keychat?.ready,{timeout:20000});
+  const archivedAfterReload=await page.evaluate(()=>{
+   const p=(window.__keychat.S.agentList||[]).find(x=>x.id==="kc-s02-3a-archived");
+   return p?{token:p.gh?.token,repo:p.gh?.repo,branch:p.gh?.branch,file:p.files?.["README.md"]}:null;
+  });
+  assert.deepEqual(archivedAfterReload,{token:"",repo:"example/repo",branch:"main",file:"preserve me"});
+  await page.evaluate(()=>{let x=window.__keychat.S;x.chats=[{id:"test-a",title:"Existing chat",msgs:[{role:"user",content:"hello"},{role:"assistant",content:"```html\n<!doctype html><title>Launch board</title><h1>Ready</h1>\n```"}],updated:Date.now()},{id:"test-b",title:"Archived chat",msgs:[],archived:true,updated:Date.now()}];x.cur="test-a";renderAll();});
   if(viewport.width<820)await page.locator("#menu").click();
   await page.locator('[data-chatmenu="test-a"]').click();page.once("dialog",d=>d.accept("Work"));await page.getByRole("button",{name:"Move to project"}).click();
   assert.ok(await page.getByRole("heading",{name:"Work",exact:true,level:6}).isVisible());
