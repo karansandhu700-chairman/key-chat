@@ -33,9 +33,9 @@
 
  /* status: "ready" (works now) | "partial" (works, with a stated limit) | "blocked" (not built, with the reason) */
  const CENTRES=[
-  {n:"01",name:"AI Model Centre",status:"ready",
-   what:"54 providers, failover between them, and a custom endpoint for any OpenAI-style /v1 server — llama.cpp, vLLM or LiteLLM included.",
-   note:"A local server must be reachable over HTTPS and allow browser access (CORS). From a phone that usually means a tunnel, not localhost.",
+  {n:"01",name:"AI Model Centre",status:"partial",
+   what:"Cloud providers work: 54 of them, with failover, plus a custom endpoint for any OpenAI-style /v1 server — llama.cpp, vLLM or LiteLLM.",
+   note:"Key Chat has no model of its own yet, so every answer still comes from a provider you chose. That does not meet “no external model-provider dependency”, and calling it finished would be a lie. A model on the device is the open piece of work; until it runs on a phone, this tile says so.",
    action:"Open providers",run:()=>openSettings("providers")},
 
   {n:"02",name:"Agent Centre",status:"blocked",
@@ -110,6 +110,30 @@
  const summary=make("p","hint kc-centres-summary","");
  const list=make("div","kc-centres-list");
 
+ /* Local-only switch. The guard in local-only.js does the enforcing; this is
+    just the control, put where the state of the app is being reported. */
+ const lo=make("div","kc-localonly");
+ const loLabel=make("label","kc-localonly-row");
+ const loBox=make("input");loBox.type="checkbox";loBox.id="kcLocalOnly";
+ const loText=make("span","");
+ loText.append(make("b","","Local-only mode"));
+ const loWhy=make("small","","Refuse every request that leaves this device. Cloud providers stop working while it is on.");
+ loText.append(loWhy);
+ loLabel.append(loBox,loText);
+ const loState=make("p","hint kc-localonly-state","");
+ function paintLocalOnly(){
+  const api=window.KeyChatLocalOnly;
+  if(!api){loState.textContent="The local-only guard did not load, so this switch would not be enforced.";loBox.disabled=true;return}
+  loBox.checked=api.enabled;
+  const n=api.blocked.length;
+  loState.textContent=api.enabled
+   ? ("On. Nothing may leave this device"+(n?" \u2014 "+n+" request"+(n===1?"":"s")+" refused so far.":"."))
+   : "Off. Providers you have configured can be reached.";
+ }
+ loBox.addEventListener("change",()=>{window.KeyChatLocalOnly?.set(loBox.checked);paintLocalOnly()});
+ window.addEventListener("keychat-local-only",paintLocalOnly);
+ lo.append(loLabel,loState);
+
  let ready=0,partial=0,blocked=0;
  for(const c of CENTRES){
   if(c.status==="ready")ready++;else if(c.status==="partial")partial++;else blocked++;
@@ -148,15 +172,17 @@
 
  summary.textContent=ready+" ready · "+partial+" partly built · "+blocked+" not built";
 
- body.append(intro,summary,list);
+ body.append(intro,lo,summary,list);
  card.append(header,body);
  sheet.append(card);
  document.body.append(sheet);
  sheet.addEventListener("click",e=>{if(e.target===sheet)sheet.classList.remove("show")});
  sheet.addEventListener("keydown",e=>{if(e.key==="Escape")sheet.classList.remove("show")});
 
+ paintLocalOnly();
+
  const launch=button("Centres","navitem");
  launch.id="kcCentresNav";
- launch.addEventListener("click",()=>{sheet.classList.add("show");close.focus()});
+ launch.addEventListener("click",()=>{paintLocalOnly();sheet.classList.add("show");close.focus()});
  nav.append(launch);
 })();

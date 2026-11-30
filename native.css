@@ -133,3 +133,11 @@ html[data-bg="platinum"] #lock .pad button{background:#fff;color:#16171a;border:
  #kcCentres .kc-centres-card{width:100%;height:calc(100dvh - var(--safeT));max-height:100dvh;border-radius:18px 18px 0 0}
  .kc-centres-list{grid-template-columns:1fr}
 }
+
+/* Local-only switch inside the Centres hub */
+.kc-localonly{border:1px solid var(--line);border-radius:14px;padding:13px;background:var(--panel)}
+.kc-localonly-row{display:flex;gap:11px;align-items:flex-start;cursor:pointer}
+.kc-localonly-row input{width:22px;height:22px;margin:1px 0 0;flex:0 0 auto}
+.kc-localonly-row b{display:block;font-size:15px}
+.kc-localonly-row small{display:block;font-size:12.5px;line-height:1.45;color:var(--muted);margin-top:3px}
+.kc-localonly-state{margin:9px 0 0;font-size:12.5px}

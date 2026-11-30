@@ -181,6 +181,44 @@ const assert = require("node:assert/strict");
     }
   }
 
+  // Principle: no external model-provider dependency at runtime. Local-only mode
+  // must refuse every cross-origin route, not just the one the chat happens to use.
+  {
+    await page.goto("http://127.0.0.1:8765/",{waitUntil:"domcontentloaded"});
+    await page.waitForFunction(()=>window.__keychat?.ready&&document.querySelector("[data-open-kc=artifacts]"),{timeout:20000});
+    if(await page.locator("#welcome.show").count()) await page.locator("#wGo").click();
+    assert.ok(await page.evaluate(()=>typeof window.KeyChatLocalOnly==="object"),"local-only guard did not load");
+    const probe=await page.evaluate(async()=>{
+      window.KeyChatLocalOnly.set(true);
+      const out={};
+      out.fetch=await fetch("https://api.openai.com/v1/models").then(()=>"ALLOWED").catch(e=>e.name);
+      try{const x=new XMLHttpRequest();x.open("GET","https://api.groq.com/openai/v1/models");out.xhr="ALLOWED"}catch(e){out.xhr=e.name}
+      try{new WebSocket("wss://example.com/x");out.ws="ALLOWED"}catch(e){out.ws=e.name}
+      try{new EventSource("https://example.com/stream");out.es="ALLOWED"}catch(e){out.es=e.name}
+      out.sameOrigin=await fetch("skills/policy.json").then(r=>r.ok?"OK":"BAD").catch(()=>"BLOCKED");
+      out.blocked=window.KeyChatLocalOnly.blocked.length;
+      window.KeyChatLocalOnly.set(false);
+      return out;
+    });
+    for(const route of ["fetch","xhr","ws","es"]){
+      assert.equal(probe[route],"LocalOnlyBlocked","local-only let "+route+" through: "+probe[route]);
+    }
+    assert.equal(probe.sameOrigin,"OK","local-only wrongly blocked a same-origin request");
+    assert.ok(probe.blocked>=4,"blocked requests were not recorded: "+probe.blocked);
+    // With it on, nothing at all may leave the origin while the app is used.
+    const esc=[];
+    const w=r=>{const u=r.url();if(!/^http:\/\/127\.0\.0\.1:8765\//.test(u)&&!/^data:|^blob:/.test(u))esc.push(u)};
+    page.on("request",w);
+    await page.evaluate(async()=>{
+      window.KeyChatLocalOnly.set(true);
+      await Promise.allSettled([fetch("https://api.openai.com/v1/models"),fetch("https://api.anthropic.com/v1/messages")]);
+    });
+    await page.waitForTimeout(600);
+    page.off("request",w);
+    await page.evaluate(()=>window.KeyChatLocalOnly.set(false));
+    assert.equal(esc.length,0,"requests escaped in local-only mode: "+esc.join(", "));
+  }
+
   // Centres hub: every tile must state a real status, and every action must open
   // a surface that exists. A tile that only renders proves nothing (PR #9 lesson).
   // Reload first: the previous block leaves the sidebar scrim over #menu. A fresh
