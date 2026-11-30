@@ -5,7 +5,7 @@ let P;try{P=Object.assign(structuredClone(defaults),JSON.parse(localStorage.getI
 const persist=()=>{
  const snapshot=structuredClone(P);
  const saveClean=()=>{try{localStorage.setItem(STORE,JSON.stringify(snapshot))}catch(e){toast("Could not save connector settings: "+e.message)}};
- if(window.KCVault?.hasPremium(P)){
+ if(window.KCVault?.unlocked||window.KCVault?.hasPremium(P)){
   window.KCVault.migratePremium({syncToken:P.sync?.token||"",connectors:P.connectors||[]}).then(ok=>{
    if(!ok){toast("Credential vault is locked; existing connector credentials were preserved.");return}
    if(snapshot.sync)snapshot.sync.token="";
