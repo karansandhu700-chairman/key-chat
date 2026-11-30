@@ -141,6 +141,26 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
  const tabs=make("div","seg"),list=make("div","kc-resource-list"),status=make("p","hint","Loading the local catalogue…");
  const savedKey="keychat.skills-resource-centre.v1";let items=[],mode="All";
  const packs=new Map();
+ /* The FMHY link directory is big and is a list of other people's websites, so
+    it is fetched only when asked for and deliberately not precached: links are
+    of no use offline. */
+ let linksLoaded=false;
+ async function loadLinks(){
+  if(linksLoaded)return;
+  status.textContent="Loading the link directory\u2026";
+  try{
+   const r=await fetch(new URL("skills/directory.json",document.baseURI),{cache:"no-store"});
+   if(!r.ok)throw new Error("Link directory unavailable ("+r.status+")");
+   const d=await r.json();
+   if(d.schemaVersion!==1||!Array.isArray(d.items))throw new Error("Link directory format is invalid");
+   const have=new Set(items.map(x=>x.id));
+   for(const it of d.items)if(!have.has(it.id)&&safeUrl(it.repository)){items.push(it);have.add(it.id)}
+   const cats=new Set([...category.options].map(o=>o.value));
+   for(const c of [...new Set(d.items.map(x=>x.category).filter(Boolean))].sort())
+    if(!cats.has(c)){const o=make("option","",c);o.value=c;category.append(o)}
+   linksLoaded=true;
+  }catch(err){status.textContent=err.message;}
+ }
  const installed=()=>{try{return (window.__keychat?.S?.plugins)||[]}catch(_){return []}};
  const isInstalled=id=>installed().some(p=>p.id===id);
  async function install(pk){
@@ -163,7 +183,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
  function render(){
   const query=search.value.trim().toLowerCase(),cat=category.value,saved=readSaved(),savedIds=new Set(saved.map(x=>x.id));
   list.replaceChildren();
-  const filtered=items.filter(x=>(mode==="All"||(mode==="Official"&&x.official===true)||(mode==="Skills"&&x.kind==="skill")||(mode==="Tools"&&x.kind==="software")||(mode==="Directories"&&x.kind==="directory")||(mode==="Saved"&&savedIds.has(x.id)))&&(!cat||x.category===cat)&&(!query||[x.name,x.summary,x.category,x.source,x.repository].join(" ").toLowerCase().includes(query)));
+  const filtered=items.filter(x=>(mode==="All"||(mode==="Official"&&x.official===true)||(mode==="Skills"&&x.kind==="skill")||(mode==="Tools"&&x.kind==="software")||(mode==="Links"&&x.kind==="directory")||(mode==="Saved"&&savedIds.has(x.id)))&&(!cat||x.category===cat)&&(!query||[x.name,x.summary,x.category,x.source,x.repository].join(" ").toLowerCase().includes(query)));
   /* The catalogue holds the whole public listing, so rendering every match would
      stall a phone. Show a page of them and say plainly how many were found. */
   const by=order.value;
@@ -216,7 +236,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
   }
   if(filtered.length>CAP)list.append(make("p","hint","Narrow the search to see the rest. "+(filtered.length-CAP)+" more match."));
  }
- for(const name of ["All","Official","Skills","Tools","Directories","Saved"])tabs.append(button(name,"kc-resource-tab"+(name===mode?" on":""),()=>{mode=name;for(const b of tabs.children)b.classList.toggle("on",b.textContent===mode);render()}));
+ for(const name of ["All","Official","Skills","Tools","Links","Saved"])tabs.append(button(name,"kc-resource-tab"+(name===mode?" on":""),async()=>{mode=name;for(const b of tabs.children)b.classList.toggle("on",b.textContent===mode);if(name==="Links")await loadLinks();render()}));
  category.addEventListener("change",render);order.addEventListener("change",render);search.addEventListener("input",render);
  controls.append(category,order);body.append(intro,search,tabs,controls,status,list);
  card.append(header,body);sheet.append(card);document.body.append(sheet);

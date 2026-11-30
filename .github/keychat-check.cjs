@@ -135,6 +135,28 @@ const assert = require("node:assert/strict");
   assert.ok(await page.locator("#kcResourceCentre .kc-resource-item").count()>0,"Official tab is empty");
   await page.getByRole("button",{name:"All",exact:true}).click();
 
+  // FMHY link directory: only the allowed sections, and nothing piracy-adjacent.
+  // A listing Key Chat puts its name to must not point at that material.
+  {
+    const d=await page.evaluate(async()=>{const r=await fetch("skills/directory.json");return r.ok?await r.json():null});
+    assert.ok(d&&Array.isArray(d.items)&&d.items.length>500,"link directory missing or too small");
+    const banned=/\b(torrent|pirate|piracy|crack|warez|rom|roms|nsfw|porn|movies|anime|manga)\b/i;
+    const bannedHost=/(1337x|thepiratebay|rarbg|nyaa|fitgirl|libgen|annas-archive|sci-hub|z-lib|yts|eztv)/i;
+    const offenders=d.items.filter(x=>banned.test(x.name+" "+x.summary+" "+(x.section||""))||bannedHost.test(x.repository));
+    assert.equal(offenders.length,0,"piracy-adjacent entries in the directory: "+offenders.slice(0,3).map(x=>x.name).join(", "));
+    const cats=new Set(d.items.map(x=>x.category));
+    for(const c of cats) assert.ok(["AI","Privacy & security","Learning","Linux & self-hosting","Mobile"].includes(c),"unexpected section shipped: "+c);
+    assert.ok(d.items.every(x=>x.installable===false),"a link was marked installable");
+    assert.ok(d.items.every(x=>/^https:\/\//.test(x.repository)),"a link is not https");
+    // It must not be precached: it is a list of websites and is useless offline.
+    const sw=await page.evaluate(async()=>(await (await fetch("sw.js")).text()));
+    assert.ok(!/directory\.json/.test(sw),"the link directory should not be precached");
+    // The tab must load it on demand.
+    await page.getByRole("button",{name:"Links",exact:true}).click();
+    await page.waitForFunction(()=>[...document.querySelectorAll("#kcResourceCentre .kc-resource-item")].length>0,{timeout:15000});
+    await page.getByRole("button",{name:"All",exact:true}).click();
+  }
+
   await page.locator("#kcResourceCentre [aria-label='Close Skills & Resources']").click();
 
   // Principle: local-first and offline-capable. Loading the app must not reach
