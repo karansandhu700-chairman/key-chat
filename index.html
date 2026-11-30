@@ -1284,7 +1284,7 @@ function save(){ clearTimeout(saveT); saveT=setTimeout(flush,250); }
 async function flush(){
   const snapshot=JSON.parse(JSON.stringify(S));
   const hasSecrets=window.KCVault?.hasApp({keys:snapshot.keys,relayToken:snapshot.relay?.token,ghToken:snapshot.agent?.gh?.token});
-  if(hasSecrets){
+  if(hasSecrets||window.KCVault?.unlocked){
     const migrated=await window.KCVault.migrateApp({keys:snapshot.keys,relayToken:snapshot.relay?.token||"",ghToken:snapshot.agent?.gh?.token||""});
     if(!migrated){toast("Credential vault is locked. Existing saved credentials were preserved.");return;}
     for(const entry of Object.values(snapshot.keys||{}))if(entry&&typeof entry==="object")entry.key="";
@@ -1323,6 +1323,7 @@ async function load(){
     const at=S.chain.map(e=>e.p).lastIndexOf("llm7"); if(!S.chain.some(e=>e.p==="llm7"&&e.m==="gpt-oss:20b")) S.chain.splice(at<0?S.chain.length:at+1,0,{p:"llm7",m:"gpt-oss:20b",on:true}); S.v=4;
   }
   try{ if(navigator.storage?.persist) navigator.storage.persist(); }catch{}
+  let vaultMigrationOK=true;
   if(window.KCVault){
     const restored=await window.KCVault.restore();
     if(restored?.app){
@@ -1343,10 +1344,10 @@ async function load(){
         if(clean.relay)clean.relay.token="";
         if(clean.agent?.gh)clean.agent.gh.token="";
         if(useIDB)await idb.set("state",clean);else localStorage.setItem(LSKEY,JSON.stringify(clean));
-      }
-    }
+      }else vaultMigrationOK=false;
+    }else if(window.KCVault.blocked)vaultMigrationOK=false;
   }
-  if(useIDB) try{ localStorage.removeItem(LSKEY); }catch{}
+  if(useIDB&&vaultMigrationOK) try{ localStorage.removeItem(LSKEY); }catch{}
   save();
 }
 function defaultChain(){
