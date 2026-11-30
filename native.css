@@ -77,3 +77,31 @@ html[data-bg="platinum"] #lock .pad button{background:#fff;color:#16171a;border:
  .main>header .seg2 button{font-size:14px!important;padding:6px 9px!important}
  #platinum .card,#platinum .bd,#platinum .platinum-status{overflow-wrap:anywhere}
 }
+
+/* Skills & Resources Centre */
+#kcResourceCentre{z-index:125;padding:12px}
+#kcResourceCentre .kc-resource-card{width:min(100%,820px);height:min(88dvh,900px);max-height:92dvh;border-radius:22px}
+#kcResourceCentre .bd{display:flex;flex-direction:column;gap:10px}
+#kcResourceCentre .bd>.hint{margin:0}
+#kcResourceCentre input,#kcResourceCentre select{width:100%;min-height:44px;padding:10px 12px;border-radius:12px}
+.kc-resource-controls{display:flex;gap:8px}
+.kc-resource-controls select{max-width:100%}
+.kc-resource-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kc-resource-item{min-width:0;border:1px solid var(--line);border-radius:14px;padding:13px;background:var(--panel)}
+.kc-resource-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.kc-resource-top b{font-size:15px;line-height:1.35}
+.kc-resource-tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:3px 7px;color:var(--muted);white-space:nowrap}
+.kc-resource-item>p{font-size:13px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.kc-resource-item .kc-resource-meta{font-size:11px}
+.kc-resource-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.kc-resource-link{font-size:12px;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.kc-resource-save{min-height:38px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;font-size:12px;background:var(--raise2);color:var(--text)}
+.kc-resource-tab{min-height:42px;padding:7px 10px;border-radius:10px;font-size:13px;color:var(--muted)}
+.kc-resource-tab.on{background:var(--raise2);color:var(--text);font-weight:650}
+@media(max-width:640px){
+ #kcResourceCentre{padding:0;align-items:flex-end}
+ #kcResourceCentre .kc-resource-card{width:100%;height:calc(100dvh - var(--safeT));max-height:100dvh;border-radius:18px 18px 0 0}
+ .kc-resource-list{grid-template-columns:1fr}
+ #kcResourceCentre .seg{overflow-x:auto}
+ #kcResourceCentre .kc-resource-tab{flex:0 0 auto}
+}
