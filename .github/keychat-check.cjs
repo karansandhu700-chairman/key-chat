@@ -92,6 +92,28 @@ const assert = require("node:assert/strict");
   // Rendering is capped so a phone is not asked to paint hundreds of cards.
   assert.ok(await page.locator("#kcResourceCentre .kc-resource-item").count()<=60,"render cap not applied");
 
+  // Real descriptions, real rankings, and an audit status that never reads clean.
+  const quality=await page.evaluate(async()=>{const d=await (await fetch("skills/catalog.json")).json();
+    return {described:d.items.filter(x=>x.summary&&!/No description published/.test(x.summary)).length,
+            trended:d.items.filter(x=>typeof x.trend==="number").length,
+            audited:d.items.filter(x=>x.audit&&x.audit!=="unknown").length,
+            unknownAudit:d.items.filter(x=>x.audit==="unknown").length};});
+  assert.ok(quality.described>=120,"too few real descriptions: "+quality.described);
+  assert.ok(quality.trended>=400,"trend data missing: "+quality.trended);
+  assert.equal(quality.audited,0,"an audit result was claimed without one");
+  assert.ok(quality.unknownAudit>=400,"audit status not recorded");
+  // The hub must say outright that a missing audit is not a pass.
+  const centreText=await page.locator("#kcResourceCentre").innerText();
+  assert.ok(/no audit result/i.test(centreText),"audit status not shown to the reader");
+  assert.ok(/not safety/i.test(centreText),"popularity is not flagged as distinct from safety");
+  // Ranking: switching to Trending must reorder the list.
+  const firstByInstalls=await page.locator("#kcResourceCentre .kc-resource-item b").first().innerText();
+  await page.locator("#kcResourceCentre select[aria-label='Order results']").selectOption("trending");
+  await page.waitForTimeout(300);
+  const firstByTrend=await page.locator("#kcResourceCentre .kc-resource-item b").first().innerText();
+  assert.notEqual(firstByInstalls,firstByTrend,"Trending did not reorder the list");
+  await page.locator("#kcResourceCentre select[aria-label='Order results']").selectOption("installs");
+
   await page.locator("#kcResourceCentre [aria-label='Close Skills & Resources']").click();
 
   // Centres hub: every tile must state a real status, and every action must open

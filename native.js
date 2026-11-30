@@ -132,9 +132,11 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
  const card=make("div","card kc-resource-card"),header=make("div","hd"),heading=make("h2","", "Skills & Resources");
  heading.id="kcResourceTitle";const close=button("×","iconbtn",()=>sheet.classList.remove("show"));close.setAttribute("aria-label","Close Skills & Resources");
  header.append(heading,close);
- const body=make("div","bd"),intro=make("p","hint","Curated references from skills.sh, FMHY and trusted project repositories. Saving stores a local bookmark only; it does not install or execute third-party code.");
+ const body=make("div","bd"),intro=make("p","hint","Curated references plus the public skills.sh listing, all held inside this app. Install counts and trends are popularity, not safety \u2014 and \u201cno audit result\u201d means nobody has checked, not that it is clean. Saving stores a local bookmark only; it does not install or execute third-party code.");
  const search=make("input","field");search.type="search";search.placeholder="Search skills, tools and resources";search.setAttribute("aria-label","Search skills and resources");
  const controls=make("div","kc-resource-controls"),category=make("select","field");category.setAttribute("aria-label","Filter by category");
+ const order=make("select","field");order.setAttribute("aria-label","Order results");
+ for(const [v,t] of [["installs","Most installed"],["trending","Trending"],["name","Name"]]){const o=make("option","",t);o.value=v;order.append(o)}
  const all=make("option","", "All categories");all.value="";category.append(all);
  const tabs=make("div","seg"),list=make("div","kc-resource-list"),status=make("p","hint","Loading the local catalogue…");
  const savedKey="keychat.skills-resource-centre.v1";let items=[],mode="All";
@@ -147,6 +149,12 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
   const filtered=items.filter(x=>(mode==="All"||(mode==="Skills"&&x.kind==="skill")||(mode==="Tools"&&x.kind==="software")||(mode==="Directories"&&x.kind==="directory")||(mode==="Saved"&&savedIds.has(x.id)))&&(!cat||x.category===cat)&&(!query||[x.name,x.summary,x.category,x.source,x.repository].join(" ").toLowerCase().includes(query)));
   /* The catalogue holds the whole public listing, so rendering every match would
      stall a phone. Show a page of them and say plainly how many were found. */
+  const by=order.value;
+  filtered.sort((a,b)=>{
+   if(by==="name")return a.name.localeCompare(b.name);
+   if(by==="trending"){const t=x=>typeof x.trend==="number"?x.trend:-1e9;return t(b)-t(a)}
+   return (b.installs||0)-(a.installs||0);
+  });
   const CAP=60,shown=filtered.slice(0,CAP);
   status.textContent=(filtered.length>CAP?"Showing "+CAP+" of "+filtered.length:filtered.length+" resources")+" · local catalogue · no automatic downloads";
   if(!filtered.length){list.append(make("p","hint","No matching resources."));return}
@@ -155,6 +163,9 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
    top.append(name,tag);const desc=make("p","",item.summary);
    const bits=[item.category,item.source||"Community",item.risk||"review-required"];
    if(typeof item.installs==="number")bits.push(item.installs.toLocaleString()+" installs");
+   if(typeof item.trend==="number")bits.push((item.trend>0?"+":"")+item.trend+"% this fortnight");
+   /* A missing audit is not a pass. Say "no audit result", never "clean". */
+   bits.push(item.audit&&item.audit!=="unknown"?"audit: "+item.audit:"no audit result");
    const meta=make("p","kc-resource-meta",bits.join(" · "));
    if(item.official)tag.after(make("span","kc-resource-tag","Official"));
    const actions=make("div","kc-resource-actions"),repoUrl=safeUrl(item.repository),directoryUrl=safeUrl(item.directory);
@@ -174,8 +185,8 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
   if(filtered.length>CAP)list.append(make("p","hint","Narrow the search to see the rest. "+(filtered.length-CAP)+" more match."));
  }
  for(const name of ["All","Skills","Tools","Directories","Saved"])tabs.append(button(name,"kc-resource-tab"+(name===mode?" on":""),()=>{mode=name;for(const b of tabs.children)b.classList.toggle("on",b.textContent===mode);render()}));
- category.addEventListener("change",render);search.addEventListener("input",render);
- controls.append(category);body.append(intro,search,tabs,controls,status,list);
+ category.addEventListener("change",render);order.addEventListener("change",render);search.addEventListener("input",render);
+ controls.append(category,order);body.append(intro,search,tabs,controls,status,list);
  card.append(header,body);sheet.append(card);document.body.append(sheet);
  sheet.addEventListener("click",e=>{if(e.target===sheet)sheet.classList.remove("show")});
  const launch=button("Skills & Resources","navitem");launch.id="kcSkillsNav";launch.addEventListener("click",async()=>{
