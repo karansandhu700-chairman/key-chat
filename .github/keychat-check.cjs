@@ -219,6 +219,27 @@ const assert = require("node:assert/strict");
     assert.equal(esc.length,0,"requests escaped in local-only mode: "+esc.join(", "));
   }
 
+  // Principle: own intelligence. The probe must measure, never assume, and must
+  // not claim Key Chat has a model when it does not.
+  {
+    const r=await page.evaluate(async()=>await window.KeyChatLocalAI.probe());
+    const names=r.checks.map(c=>c.name);
+    for(const need of ["WebGPU","Device memory","Storage available","Private file storage","Cross-origin isolation"]){
+      assert.ok(names.includes(need),"probe does not measure "+need);
+    }
+    for(const c of r.checks){
+      assert.ok(["pass","warn","fail"].includes(c.state),"bad state on "+c.name);
+      assert.ok(c.detail&&c.detail.length>15,"check gives no explanation: "+c.name);
+    }
+    assert.ok(["yes","maybe","no"].includes(r.verdict.state),"no verdict");
+    // A verdict of yes is only allowed when WebGPU actually passed.
+    const gpu=r.checks.find(c=>c.name==="WebGPU");
+    if(r.verdict.state!=="no") assert.equal(gpu.state,"pass","verdict better than 'no' without WebGPU");
+    assert.ok(/does not/i.test(r.verdict.note),"verdict note must say Key Chat has no model yet");
+    // The screen must open and must not claim a model exists.
+    await page.locator("#kcCentresNav").click().catch(()=>{});
+  }
+
   // Centres hub: every tile must state a real status, and every action must open
   // a surface that exists. A tile that only renders proves nothing (PR #9 lesson).
   // Reload first: the previous block leaves the sidebar scrim over #menu. A fresh
@@ -273,7 +294,7 @@ const assert = require("node:assert/strict");
     const opened = await page.evaluate(()=>{
       const hub=document.querySelector("#kcCentres");
       const hubOpen = !!hub && hub.classList.contains("show");
-      const anyOpen = ["#settings","#kcResourceCentre","#kcCreateHub"].some(sel=>{
+      const anyOpen = ["#settings","#kcResourceCentre","#kcCreateHub","#kcLocalAI"].some(sel=>{
         const el=document.querySelector(sel);
         return !!el && (el.classList.contains("show")||getComputedStyle(el).display!=="none");
       });

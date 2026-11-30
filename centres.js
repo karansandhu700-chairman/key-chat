@@ -36,7 +36,8 @@
   {n:"01",name:"AI Model Centre",status:"partial",
    what:"Cloud providers work: 54 of them, with failover, plus a custom endpoint for any OpenAI-style /v1 server — llama.cpp, vLLM or LiteLLM.",
    note:"Key Chat has no model of its own yet, so every answer still comes from a provider you chose. That does not meet “no external model-provider dependency”, and calling it finished would be a lie. A model on the device is the open piece of work; until it runs on a phone, this tile says so.",
-   action:"Open providers",run:()=>openSettings("providers")},
+   action:"Check this device",run:async()=>{closeSidebar();const api=await waitFor(()=>window.KeyChatLocalAI?.open);if(!api)return false;return api()},
+   extra:{label:"Cloud providers",run:()=>openSettings("providers")}},
 
   {n:"02",name:"Agent Centre",status:"blocked",
    what:"Specialist agents that pick their own tools and hand work to each other.",
@@ -161,6 +162,14 @@
    });
    go.setAttribute("data-centre-open",c.n);
    actions.append(go);
+   if(c.extra){
+    const second=button(c.extra.label,"kc-centre-go kc-centre-go2",async()=>{
+     const ok=await c.extra.run();
+     if(ok===false){note.textContent="That part of the app is not available from this view.";return}
+     sheet.classList.remove("show");
+    });
+    actions.append(second);
+   }
   }else{
    const why=make("span","kc-centre-blocked",c.whereLabel||"Nothing to open yet");
    actions.append(why);
