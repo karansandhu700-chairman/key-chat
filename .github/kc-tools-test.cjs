@@ -173,7 +173,7 @@ ok(policy.isolation.untrustedSkillsAreDataOnly && policy.isolation.denyNetworkBy
 const swSource = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 ok(swSource.includes('"skills/catalog.json"') && swSource.includes('"skills/policy.json"'), "service worker precaches catalogue and policy for offline access");
 const skillReadme = fs.readFileSync(path.join(root, "skills/README.md"), "utf8");
-ok(skillReadme.includes("does not fetch third-party skill files") && skillReadme.includes("metadata in the current browser"), "skills documentation explains reference-only behavior");
+ok(skillReadme.includes("does not fetch third-party skill files") && skillReadme.includes("metadata in local browser storage"), "skills documentation explains reference-only behavior");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
