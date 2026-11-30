@@ -98,7 +98,20 @@ const assert = require("node:assert/strict");
             trended:d.items.filter(x=>typeof x.trend==="number").length,
             audited:d.items.filter(x=>x.audit&&x.audit!=="unknown").length,
             unknownAudit:d.items.filter(x=>x.audit==="unknown").length};});
-  assert.ok(quality.described>=120,"too few real descriptions: "+quality.described);
+  assert.ok(quality.described>=140,"too few real descriptions: "+quality.described);
+  // The ten skills picked for Key Chat's own gaps must be present, each with the
+  // author's description. A per-repo de-duplication bug once dropped six of them.
+  const mustHave=["sh-mattpocock-skills-diagnosing-bugs","sh-mattpocock-skills-codebase-design",
+   "sh-mattpocock-skills-tdd","sh-anthropics-skills-webapp-testing","sh-microsoft-playwright-cli-playwright-cli",
+   "sh-anthropics-skills-skill-creator","sh-anthropics-skills-docx","sh-anthropics-skills-pdf",
+   "sh-anthropics-skills-xlsx","sh-anthropics-skills-pptx"];
+  const present=await page.evaluate(async ids=>{const d=await (await fetch("skills/catalog.json")).json();
+    const by=new Map(d.items.map(x=>[x.id,x]));
+    return ids.map(id=>({id,found:by.has(id),described:!!by.get(id)&&!/No description published/.test(by.get(id).summary)}));},mustHave);
+  for(const r of present){
+    assert.ok(r.found,"recommended skill missing from catalogue: "+r.id);
+    assert.ok(r.described,"recommended skill has no real description: "+r.id);
+  }
   assert.ok(quality.trended>=400,"trend data missing: "+quality.trended);
   assert.equal(quality.audited,0,"an audit result was claimed without one");
   assert.ok(quality.unknownAudit>=400,"audit status not recorded");
