@@ -1328,27 +1328,27 @@ async function load(){
   try{ if(navigator.storage?.persist) navigator.storage.persist(); }catch{}
   let vaultMigrationOK=true;
   if(window.KCVault){
-    const restored=await window.KCVault.restore();
-    if(restored?.app&&!S.sessionCredentials){
-      if(restored.app.keys)S.keys=Object.assign({},S.keys||{},restored.app.keys);
-      if(restored.app.relayToken)S.relay.token=restored.app.relayToken;
-      if(restored.app.ghToken){S.agent=S.agent||{};S.agent.gh=Object.assign({repo:"",branch:"main"},S.agent.gh||{},{token:restored.app.ghToken});}
-    }
-    const secrets=S.sessionCredentials?{keys:{},relayToken:"",ghToken:""}:{keys:S.keys,relayToken:S.relay?.token||"",ghToken:S.agent?.gh?.token||""};
-    if(window.KCVault.hasApp(secrets)||window.KCVault.unlocked){
-      const migrated=await window.KCVault.migrateApp(secrets);
-      if(migrated){
-        const verified=window.KCVault.bundle.app||{};
-        S.keys=Object.assign({},S.keys||{},verified.keys||{});
-        if(verified.relayToken)S.relay.token=verified.relayToken;
-        if(verified.ghToken){S.agent=S.agent||{};S.agent.gh=Object.assign({},S.agent.gh||{},{token:verified.ghToken});}
-        const clean=JSON.parse(JSON.stringify(S));
-        for(const entry of Object.values(clean.keys||{}))if(entry&&typeof entry==="object")entry.key="";
-        if(clean.relay)clean.relay.token="";
-        if(clean.agent?.gh)clean.agent.gh.token="";
-        if(useIDB)await idb.set("state",clean);else localStorage.setItem(LSKEY,JSON.stringify(clean));
-      }else vaultMigrationOK=false;
-    }else if(window.KCVault.blocked)vaultMigrationOK=false;
+    try{
+      const restored=await window.KCVault.restore();
+      if(restored?.app&&!S.sessionCredentials){
+        if(restored.app.keys)S.keys=Object.assign({},S.keys||{},restored.app.keys);
+        if(restored.app.relayToken)S.relay.token=restored.app.relayToken;
+        if(restored.app.ghToken){S.agent=S.agent||{};S.agent.gh=Object.assign({repo:"",branch:"main"},S.agent.gh||{},{token:restored.app.ghToken});}
+      }
+      const secrets=S.sessionCredentials?{keys:{},relayToken:"",ghToken:""}:{keys:S.keys,relayToken:S.relay?.token||"",ghToken:S.agent?.gh?.token||""};
+      if(window.KCVault.hasApp(secrets)||window.KCVault.unlocked){
+        const migrated=await window.KCVault.migrateApp(secrets);
+        if(migrated){
+          const verified=window.KCVault.bundle.app||{};
+          if(!S.sessionCredentials){S.keys=Object.assign({},S.keys||{},verified.keys||{});if(verified.relayToken)S.relay.token=verified.relayToken;if(verified.ghToken){S.agent=S.agent||{};S.agent.gh=Object.assign({},S.agent.gh||{},{token:verified.ghToken});}}
+          const clean=JSON.parse(JSON.stringify(S));
+          for(const entry of Object.values(clean.keys||{}))if(entry&&typeof entry==="object")entry.key="";
+          if(clean.relay)clean.relay.token="";
+          if(clean.agent?.gh)clean.agent.gh.token="";
+          if(useIDB)await idb.set("state",clean);else localStorage.setItem(LSKEY,JSON.stringify(clean));
+        }else vaultMigrationOK=false;
+      }else if(window.KCVault.blocked)vaultMigrationOK=false;
+    }catch(e){vaultMigrationOK=false;toast("Credential vault unavailable; existing credentials were preserved. "+e.message)}
   }
   if(useIDB&&vaultMigrationOK) try{ localStorage.removeItem(LSKEY); }catch{}
   save();
