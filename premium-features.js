@@ -64,7 +64,7 @@ async function ready(){
    const secure=new Map((saved.connectors||[]).map(c=>[c.id,c]));
    P.connectors=(P.connectors||[]).map(c=>({...c,token:secure.get(c.id)?.token||c.token||""}));
   }
-  if(window.KCVault?.hasPremium(P)){
+  if(window.KCVault?.unlocked||window.KCVault?.hasPremium(P)){
    const ok=await window.KCVault.migratePremium({syncToken:P.sync?.token||"",connectors:P.connectors||[]});
    if(ok){const clean=structuredClone(P);if(clean.sync)clean.sync.token="";for(const item of clean.connectors||[])item.token="";localStorage.setItem(STORE,JSON.stringify(clean))}
   }
