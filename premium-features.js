@@ -2,7 +2,18 @@
 const $=(s,r=document)=>r.querySelector(s), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const STORE="keychat.continuity.v2", defaults={artifacts:[],connectors:[],sync:{url:"",token:"",auto:false,lastVerified:0,lastSync:0}};
 let P;try{P=Object.assign(structuredClone(defaults),JSON.parse(localStorage.getItem(STORE)||"{}"))}catch{P=structuredClone(defaults)}
-const persist=()=>localStorage.setItem(STORE,JSON.stringify(P));
+const persist=()=>{
+ const snapshot=structuredClone(P);
+ const saveClean=()=>{try{localStorage.setItem(STORE,JSON.stringify(snapshot))}catch(e){toast("Could not save connector settings: "+e.message)}};
+ if(window.KCVault?.hasPremium(P)){
+  window.KCVault.migratePremium({syncToken:P.sync?.token||"",connectors:P.connectors||[]}).then(ok=>{
+   if(!ok){toast("Credential vault is locked; existing connector credentials were preserved.");return}
+   if(snapshot.sync)snapshot.sync.token="";
+   for(const item of snapshot.connectors||[])item.token="";
+   saveClean();
+  }).catch(e=>toast("Credential vault save failed; existing credentials were preserved: "+e.message));
+ }else saveClean();
+};
 const app=()=>window.__keychat, state=()=>app()?.S;
 function toast(t){const e=$("#toast");if(e){e.textContent=t;e.classList.add("show");clearTimeout(window.__kct2);window.__kct2=setTimeout(()=>e.classList.remove("show"),2600)}}
 function download(name,text,type="application/json"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
@@ -43,7 +54,24 @@ $("#kcConnectorList").onclick=e=>{const b=e.target.closest("button");if(!b)retur
 $("#kcArtifactList").onclick=e=>{const b=e.target.closest("button");if(!b)return;const f=b.dataset.openArt||b.dataset.dlArt,a=P.artifacts.find(x=>x.finger===f);if(!a)return;if(b.dataset.openArt)openArtifact(a);else download((a.title.replace(/[^a-z0-9]+/gi,"-")||"artifact").toLowerCase()+"-"+a.finger+".html",a.code,"text/html")};
 $("#kcSyncUrl").value=P.sync.url||"";$("#kcSyncToken").value=P.sync.token||"";const readCfg=()=>{P.sync.url=$("#kcSyncUrl").value.trim();P.sync.token=$("#kcSyncToken").value;persist()};$("#kcSyncUrl").onchange=readCfg;$("#kcSyncToken").onchange=readCfg;$("#kcAuto").onchange=e=>{P.sync.auto=e.target.checked;persist()};$("#kcVerifySync").onclick=()=>{readCfg();verifySync()};$("#kcPull").onclick=()=>{readCfg();pullSync()};$("#kcPush").onclick=()=>{readCfg();pushSync()};
 openPanel("media");hub.classList.remove("show");renderSync();renderConnectors();captureArtifacts();setInterval(captureArtifacts,4000);setInterval(autoSync,120000)}
-function ready(){if(app()?.ready)mount();else setTimeout(ready,100)}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ready,{once:true});else ready();
+async function ready(){
+ if(!app()?.ready){setTimeout(ready,100);return}
+ try{
+  const restored=await window.KCVault?.restore();
+  if(restored?.premium){
+   const saved=restored.premium;
+   if(saved.syncToken)P.sync.token=saved.syncToken;
+   const secure=new Map((saved.connectors||[]).map(c=>[c.id,c]));
+   P.connectors=(P.connectors||[]).map(c=>({...c,token:secure.get(c.id)?.token||c.token||""}));
+  }
+  if(window.KCVault?.hasPremium(P)){
+   const ok=await window.KCVault.migratePremium({syncToken:P.sync?.token||"",connectors:P.connectors||[]});
+   if(ok){const clean=structuredClone(P);if(clean.sync)clean.sync.token="";for(const item of clean.connectors||[])item.token="";localStorage.setItem(STORE,JSON.stringify(clean))}
+  }
+ }catch(e){toast("Credential vault could not unlock: "+e.message)}
+ mount();
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ready,{once:true});else ready();
 })();
 ;(()=>{"use strict";
 const $=(s,r=document)=>r.querySelector(s), enc=new TextEncoder();
