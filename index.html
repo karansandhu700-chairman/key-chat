@@ -1664,7 +1664,7 @@ function renderThread(){
   thread.scrollTop=thread.scrollHeight;
 }
 function renderSpeedChip(){ const el=$("#speedChip"); if(el) el.firstChild.nodeValue=spd().label; }
-function renderMode(){ renderSpeedChip(); const base=S.platinum?.profile==="private"?"Private":S.mode==="fixed"&&S.fixed ? S.fixed.m.split("/").pop() : S.mode==="priority"?"Priority":"Auto"; $("#modeLabel").textContent = base; }
+function renderMode(){ renderSpeedChip(); const base=S.platinum?.profile==="private"?"Private":S.mode==="fixed"&&S.fixed ? (S.fixed.p==="phone"?"Key Chat":S.fixed.m.split("/").pop()) : S.mode==="priority"?"Priority":"Auto"; $("#modeLabel").textContent = base; }
 function renderAll(){ renderList(); renderThread(); renderMode(); }
 
 /* ============ Sending ============ */
@@ -1786,8 +1786,10 @@ async function answer(c, want){
   try{
     if(W.tool === "edit-image"){
       /* Background edits run on this phone (photo-edit.js). Other edits are not built, so say so. */
-      const lastU=[...c.msgs].reverse().find(m=>m.role==="user"), pic=(lastU?.att||[]).find(a=>a.kind==="img"&&a.data);
-      const ask=String(lastU?.content||"");
+      const users=c.msgs.filter(m=>m.role==="user").slice(-4).reverse(), lastU=users[0];
+      const pic=users.map(m=>(m.att||[]).find(a=>a.kind==="img"&&a.data)).find(Boolean);
+      let ask=W.fromAct?String(W.prompt||""):String(lastU?.content||"");
+      if(W.fromAct && !/\b(background|backdrop|bg)\b/i.test(ask)) ask=/^(remove|delete|erase|transparent|none)\b/i.test(ask)?"remove background":/^blur/i.test(ask)?"blur the background":"change background to "+ask;
       if(pic && window.kcPhotoEdit && /\b(background|backdrop|bg)\b/i.test(ask)){
         try{
           const r=await kcPhotoEdit.run(pic.data, ask, {stage, paint:p=>generateImage(p, ctl.signal)});
@@ -1816,10 +1818,12 @@ async function answer(c, want){
       const r=await routeChat(toApi(c.msgs.slice(0,-1)),{vision,search:searchOn},txt=>{
         cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ if(!txt){ bEl.innerHTML=THINK; bEl.classList.remove("cursor"); return; } bEl.innerHTML=md(memStrip(txt)); bEl.classList.add("cursor");
           if(thread.scrollHeight-thread.scrollTop-thread.clientHeight<160) thread.scrollTop=thread.scrollHeight; }); }, ctl.signal);
-      cancelAnimationFrame(raf); ai.content=memCapture(r.text); ai.meta=r.meta; if(lastSkills.length) ai.skills=lastSkills.slice();
+      cancelAnimationFrame(raf); const act=(r.text||"").match(ACT_RE); ai.content=memCapture(r.text); ai.meta=r.meta; if(act) ai.act={tool:act[1].toLowerCase(),prompt:act[2].trim()}; if(lastSkills.length) ai.skills=lastSkills.slice();
     }
   }catch(err){ cancelAnimationFrame(raf); if(err.stopped) c.msgs.pop(); else { ai.error=err.message; ai.trail=err.trail; ai.fix=err.fix; } }
   setBusy(null); c.updated=Date.now(); save(); renderAll();
+  const T={photo:"edit-image",image:"image",pdf:"pdf",docx:"docx",xlsx:"xlsx",csv:"csv",zip:"zip"};
+  if(ai.act && T[ai.act.tool] && !W.fromAct){ const a=ai.act; delete ai.act; save(); await answer(c,{tool:T[a.tool],prompt:a.prompt,fromAct:true}); }
 }
 
 /* ============ Attachments ============ */
@@ -2564,8 +2568,13 @@ $("#tidyBtn").onclick=()=>{ const bad=e=>{ const s=st(e.p,e.m), n=s.ok+s.fail; r
     save(); btn.disabled=false; renderRouting(); $("#uncOut").textContent=lines.join("\n")+`\n${n} of ${UNC.length} are on, at the top of your chain.`+(n?" Pick \"One model\" and tap one to always use it.":""); }; })();
 
 /* ---- Karan Chief mode + memory. The package and memories stay on this device. ---- */
+/* Key Chat's own tools. Every model is told what Key Chat can do and runs a tool with one action line,
+   so no model answers "I can't" for something Key Chat itself does. */
+const TOOL_RULE="KEY CHAT TOOLS: You are running inside Key Chat, which has its own tools. Never say you cannot edit photos, make images or make files: Key Chat can. To use a tool, write one short sentence and then, on its own line, exactly [[do: TOOL | details]]. The app runs it and shows the result. Tools:\n- photo: edit the user's most recent photo on this phone. Details say what to do with the background: 'remove', 'white' (or any colour), 'blur', or a scene such as 'beach at sunset'. It changes backgrounds only; it cannot change faces, bodies or clothes.\n- image: create a new picture. Details = a full description.\n- pdf, docx, xlsx, csv, zip: make that file. Details = what it should contain.\nUse a tool only when the user wants that result. If the user's wish is unclear, ask one short question instead. For code, write the code in your reply; for a whole project, tell the user to open Studio.";
+const ACT_RE=/\[\[do:\s*([a-z]+)\s*\|\s*([^\]]*)\]\]/i;
+const actStrip=t=>(t||"").replace(/\n?\[\[do:[^\]]*\]\]/gi,"").replace(/\n?\[\[do:?[^\]]*$/i,"");
 const MEM_RULE="MEMORY: When the user states a lasting fact about themselves, their people, projects or preferences, end your reply with one line per fact in exactly this form: [[remember: the fact]]. Never use it for passing details. The app saves these lines and hides them.";
-const memStrip=t=>(t||"").replace(/\n?\[\[remember:[^\]]*\]\]?/gi,"").replace(/\n?\[\[rem[a-z]*:?[^\]]*$/i,"");
+const memStrip=t=>actStrip(t).replace(/\n?\[\[remember:[^\]]*\]\]?/gi,"").replace(/\n?\[\[rem[a-z]*:?[^\]]*$/i,"");
 function memAdd(f){ f=(f||"").trim().replace(/\s+/g," ").slice(0,300); if(f.length<4) return false; S.memory=S.memory||[]; if(S.memory.some(x=>x.toLowerCase()===f.toLowerCase())) return false; S.memory.push(f); if(S.memory.length>200) S.memory.shift(); return true; }
 function memCapture(t){ let n=0; (t||"").replace(/\[\[remember:([^\]]*)\]\]/gi,(_,f)=>{ if(memAdd(f)) n++; return ""; }); if(n){ save(); toast(n>1?`Saved ${n} memories`:"Saved to memory"); if(window.__chief) __chief.render(); } return memStrip(t).trim(); }
 function plugs(){ if(!S.plugins){ S.plugins=[]; if(S.chief?.files) S.plugins.push({id:"karan-chief",pkg:S.chief.pkg,name:S.chief.pkg,files:S.chief.files,on:!!S.chief.on}); delete S.chief; }
@@ -2599,7 +2608,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
     for(const r of refs) parts.push("REFERENCE MODULE "+r.k.split("/").pop()+":\n"+C.files[r.k].slice(0,9000)); } }
   if(S.system.trim()) parts.push(S.system.trim());
   if((S.memory||[]).length) parts.push("WHAT YOU KNOW ABOUT THE USER (from earlier chats):\n- "+S.memory.join("\n- "));
-  parts.push(MEM_RULE); return parts.join("\n\n"); }
+  parts.push(MEM_RULE); parts.push(TOOL_RULE); return parts.join("\n\n"); }
 (function(){ const rd=(d,o,n)=>{ let v=0; for(let i=n-1;i>=0;i--) v=v*256+d[o+i]; return v; };
   async function unzip(buf){ const d=new Uint8Array(buf), out={}, td=new TextDecoder(); let e=d.length-22; while(e>=0&&rd(d,e,4)!==0x06054b50) e--; if(e<0) throw new Error("not a zip file");
     let p=rd(d,e+16,4); const n=rd(d,e+10,2);
@@ -2638,7 +2647,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
 
 <script>
 /* ===== v25 settings navigation and header model button ===== */
-(function(){ const KC_V="42", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
+(function(){ const KC_V="43", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
   const back={background:"general"};
   function go(p){ sh.dataset.page=p; sh.querySelectorAll(".spage").forEach(x=>x.classList.toggle("on",x.dataset.page===p)); $("#setTitle").textContent=T[p]||"Settings"; sh.querySelector(".bd").scrollTop=0; if(p==="home") sums(); }
   window.kcSettingsGo=go;
