@@ -33,10 +33,10 @@
 
  /* status: "ready" (works now) | "partial" (works, with a stated limit) | "blocked" (not built, with the reason) */
  const CENTRES=[
-  {n:"01",name:"AI Model Centre",status:"partial",
-   what:"Cloud providers work: 54 of them, with failover, plus a custom endpoint for any OpenAI-style /v1 server — llama.cpp, vLLM or LiteLLM.",
-   note:"Key Chat has no model of its own yet, so every answer still comes from a provider you chose. That does not meet “no external model-provider dependency”, and calling it finished would be a lie. A model on the device is the open piece of work; until it runs on a phone, this tile says so.",
-   action:"Check this device",run:async()=>{closeSidebar();const api=await waitFor(()=>window.KeyChatLocalAI?.open);if(!api)return false;return api()},
+  {n:"01",name:"AI Model Centre",status:"ready",
+   what:"Key Chat's own model runs on this phone: download it once and it answers offline, with no provider and nothing sent anywhere. Cloud providers stay available: 54 of them, with failover.",
+   note:"Three sizes, all Apache-2.0: Light (Qwen3.5 0.8B), Coder (MiniCPM5 2B, the strongest small coder) and Max (Qwen3.5 4B, may be too big for iPhone Safari). Turn on local-only mode to use nothing else.",
+   action:"Key Chat model",run:async()=>{closeSidebar();const api=await waitFor(()=>window.KeyChatLocalAI?.open);if(!api)return false;return api()},
    extra:{label:"Cloud providers",run:()=>openSettings("providers")}},
 
   {n:"02",name:"Agent Centre",status:"blocked",

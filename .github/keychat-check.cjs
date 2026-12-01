@@ -257,7 +257,11 @@ const assert = require("node:assert/strict");
     // A verdict of yes is only allowed when WebGPU actually passed.
     const gpu=r.checks.find(c=>c.name==="WebGPU");
     if(r.verdict.state!=="no") assert.equal(gpu.state,"pass","verdict better than 'no' without WebGPU");
-    assert.ok(/does not/i.test(r.verdict.note),"verdict note must say Key Chat has no model yet");
+    // Key Chat's own model must not claim to be on the phone before it has been downloaded.
+    const ph=await page.evaluate(()=>({has:!!window.kcPhone,ready:!!window.kcPhone?.ready,text:window.kcPhone?window.kcPhone.section().textContent:""}));
+    assert.ok(ph.has,"Key Chat model module did not load");
+    assert.ok(!ph.ready,"Key Chat model claims to be downloaded on a fresh phone");
+    assert.ok(/Not downloaded/.test(ph.text),"Key Chat model section does not say it is not downloaded");
     // The screen must open and must not claim a model exists.
     await page.locator("#kcCentresNav").click().catch(()=>{});
   }

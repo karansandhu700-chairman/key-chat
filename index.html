@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <script src="local-only.js?v=1"></script>
+<script src="phone-model.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>KeyChat</title>
@@ -1193,6 +1194,9 @@ html[data-light] #kcCreateHub .kc-create-shell {
    tier: nokey | free | paid | relay | local                                   */
 const P = (id,name,base,tier,signup,note,o={}) => [id,{id,name,base,tier,signup,note,defaults:[],...o}];
 const PROVIDERS = Object.fromEntries([
+  // Key Chat's own model, on this phone (phone-model.js)
+  P("phone","Key Chat model (on this phone)",new URL("__phone/v1",location.href).href.replace(/\/$/,""),"local","","Key Chat's own model. Runs on this phone, works offline, sends nothing anywhere. Download it once in Local AI.",
+    {keyless:true, phone:true, defaults:["keychat"]}),
   // No key needed
   P("ovh","OVH AI Endpoints","https://oai.endpoints.kepler.ai.cloud.ovh.net/v1","nokey","https://endpoints.ai.cloud.ovh.net",
     "No key. Llama 3.3 70B, GPT-OSS 120B, Mistral Small, a photo-reading Qwen model, voice-to-text and image generation.",
@@ -1319,6 +1323,7 @@ async function load(){
   S.relay = Object.assign({url:"",token:""}, S.relay||{});
   S.platinum = Object.assign({profile:"balanced"}, S.platinum||{});
   if(!S.chain) S.chain = defaultChain();
+  if(!S.chain.some(e=>e.p==="phone")) S.chain.push({p:"phone",m:"keychat",on:true});
   if((saved?.v||1) < 2){ // add the new no-key provider (OVH) ahead of older no-key entries
     const add=PROVIDERS.ovh.defaults.filter(m=>!S.chain.some(e=>e.p==="ovh"&&e.m===m)).map(m=>({p:"ovh",m,on:true}));
     const at=S.chain.findIndex(e=>e.p==="llm7"); S.chain.splice(at<0?S.chain.length:at,0,...add); S.v=2;
@@ -1378,6 +1383,7 @@ let toastT; function toast(t){ const el=$("#toast"); el.textContent=t; el.classL
 const fmtMs = ms => ms<1000 ? ms+" ms" : (ms/1000).toFixed(1)+" s";
 function configured(p){
   const d=PROVIDERS[p]; if(!d) return false;
+  if(d.phone) return !!window.kcPhone?.ready;
   if(d.relay && !S.relay.url) return false;
   const k=S.keys[p];
   if(d.keyless) return !(k && k.ok===false);
@@ -1436,7 +1442,7 @@ function score(e,i){ const s=st(e.p,e.m), n=s.ok+s.fail, fr=n?s.fail/n:0; return
 function candidates({vision, search}){
   if(search) return S.platinum?.profile==="private" ? [] : configured("groq") ? [{...SEARCH_MODEL,on:true}] : [];
   let list=S.chain.filter(e=>e.on && configured(e.p) && !NONCHAT.test(e.m));
-  if(S.platinum?.profile==="private") list=list.filter(e=>PROVIDERS[e.p]?.tier==="local");
+  if(S.platinum?.profile==="private"||window.KeyChatLocalOnly?.enabled) list=list.filter(e=>PROVIDERS[e.p]?.tier==="local"&&(PROVIDERS[e.p].phone||!window.KeyChatLocalOnly?.enabled||/^https?:\/\/(localhost|127\.)/.test(endpoint(e.p,""))));
   if(vision) list=list.filter(e=>isVision(e.m));
   if(S.mode==="fixed" && S.fixed){ /* your pick goes first; if it is busy the other models answer instead of failing */
     const isF=e=>e.p===S.fixed.p && e.m===S.fixed.m, f=list.filter(isF);
@@ -1449,7 +1455,10 @@ function candidatesRest(list){
   let ready=list.filter(e=>st(e.p,e.m).cool<now); const cooling=list.filter(e=>st(e.p,e.m).cool>=now);
   if(S.mode!=="priority") ready=ready.map((e,i)=>({e,s:S.speed==="instant"?(st(e.p,e.m).lat||2500)+i:score(e,i)})).sort((a,b)=>a.s-b.s).map(x=>x.e);
   cooling.sort((a,b)=>st(a.p,a.m).cool-st(b.p,b.m).cool);
-  return [...ready,...cooling]; // resting models are tried last, never dropped
+  const out=[...ready,...cooling]; // resting models are tried last, never dropped
+  /* Key Chat's own model goes last as the offline fallback, or first when you choose "Used first". */
+  const ph=out.filter(e=>PROVIDERS[e.p]?.phone), rest=out.filter(e=>!PROVIDERS[e.p]?.phone);
+  return window.kcPhone?.first() ? [...ph,...rest] : [...rest,...ph];
 }
 const retryable = s => s===408||s===409||s===425||s===429||s>=500;
 async function* sse(resp){
@@ -1464,7 +1473,7 @@ async function routeChat(messages, opts, onToken, signal){
   const cl=candidates(opts), privateMode=S.platinum?.profile==="private", pinAllowed=opts.pin&&configured(opts.pin.p)&&(!privateMode||PROVIDERS[opts.pin.p]?.tier==="local"), list=pinAllowed?[opts.pin,...cl.filter(e=>!(e.p===opts.pin.p&&e.m===opts.pin.m))]:cl, trail=[], t0=performance.now();
   if(!list.length) throw Object.assign(new Error(S.platinum?.profile==="private" ? "Private profile needs an active local provider. Open Platinum Intelligence → Manage models." : opts.search ? "Search needs a free Groq key. Add one in Settings." :
     opts.vision ? "None of your active models can read photos. Switch on OVH's Qwen2.5-VL model, or add a free Google Gemini key." :
-    "No model is free to take this right now. The no-key models are shared by everyone, so they run out."),{trail,fix:"key"});
+    (window.KeyChatLocalOnly?.enabled ? "Local-only mode is on, so only Key Chat's own model can answer, and it isn't downloaded yet. Open Centres → AI Model Centre → Key Chat model to download it." : "No model is free to take this right now. The no-key models are shared by everyone, so they run out.")),{trail,fix:window.KeyChatLocalOnly?.enabled?undefined:"key"});
   S.pcool ||= {}; let pfail={}, tries=0; const sp=spd();
   for(let pass=0; pass<2 && !signal.aborted; pass++){
   if(pass===1){
@@ -1559,6 +1568,7 @@ async function routeChat(messages, opts, onToken, signal){
     if (!parts.length) msg = "No model answered. Open What was tried below to see what each one said.";
     else if (parts.length === 1 && wasBusy) msg = "Every free model I tried is busy, even after waiting. The no-key models are shared by everyone, so this happens most at peak times.";
     else msg = joinList(parts).replace(/^./, c => c.toUpperCase()) + ".";
+    if (list.every(e => PROVIDERS[e.p]?.phone)) throw Object.assign(new Error("Key Chat's own model didn't answer this time. Try again in a minute. If it keeps happening, close other apps to free memory, or turn off local-only mode so a cloud model can help."),{trail});
     throw Object.assign(new Error(msg),{trail,fix:"key"});
   }
 }
@@ -2628,7 +2638,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
 
 <script>
 /* ===== v25 settings navigation and header model button ===== */
-(function(){ const KC_V="41", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
+(function(){ const KC_V="42", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
   const back={background:"general"};
   function go(p){ sh.dataset.page=p; sh.querySelectorAll(".spage").forEach(x=>x.classList.toggle("on",x.dataset.page===p)); $("#setTitle").textContent=T[p]||"Settings"; sh.querySelector(".bd").scrollTop=0; if(p==="home") sums(); }
   window.kcSettingsGo=go;
@@ -2886,9 +2896,9 @@ var homeGoal=false;
 </script>
 <script src="premium-features.js?v=34-ui-fix"></script><script src="keychat-v28.js?v=1"></script>
 <script src="native.js?v=31"></script>
-<script src="local-ai.js?v=1"></script>
+<script src="local-ai.js?v=2"></script>
 <script src="photo-edit.js?v=1"></script>
-<script src="centres.js?v=3"></script>
+<script src="centres.js?v=4"></script>
 <script src="earn.js?v=1"></script>
 <script src="plans.js?v=1"></script>
 </body>

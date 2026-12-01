@@ -89,7 +89,7 @@
     : warn
     ? {state:"maybe",text:"WebGPU works and nothing is missing outright, but "+warn+" item"+(warn===1?" needs":"s need")+" attention. A small model is worth trying; a large one probably is not."}
     : {state:"yes",text:"This device meets every requirement measured here. Running a model locally is a real possibility on it."};
-  out.verdict.note="Measured on this device just now. It says what the browser can do, not that Key Chat has a model yet — it does not.";
+  out.verdict.note="Measured on this device just now.";
   return out;
  }
 
@@ -116,6 +116,7 @@
   let r;
   try{r=await probe()}catch(e){body.replaceChildren(make("p","hint","The probe failed: "+(e.message||e)));return true}
   body.replaceChildren();
+  if(window.kcPhone) body.append(window.kcPhone.section());
   const v=make("div","kc-verdict kc-verdict-"+r.verdict.state);
   v.append(make("b","",r.verdict.state==="yes"?"Yes \u2014 this device can run a model":
                       r.verdict.state==="maybe"?"Possibly \u2014 with limits":
@@ -132,7 +133,7 @@
    list.append(row);
   }
   body.append(list);
-  body.append(make("p","hint","Key Chat has no model of its own yet. This page tells you whether one could run here; it does not claim one does. Nothing was downloaded to produce this \u2014 every line was measured locally."));
+  body.append(make("p","hint","The checks above were measured on this device just now. Nothing was downloaded to produce them."));
   return true;
  }
 
