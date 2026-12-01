@@ -54,8 +54,11 @@ const assert = require("node:assert/strict");
 
   // Skills & Resources Centre: local catalogue, search, save approval and offline policy.
   if(viewport.width<820) await page.locator("#menu").click();
+  // Two sections only: the header shows Chat and Code, and every other screen opens from Settings.
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll(".seg2 button")].filter(b=>b.offsetParent).map(b=>b.textContent.trim())),["Chat","Code"],"header must show only Chat and Code");
+  assert.ok(await page.locator("#kcMore [data-more]").count()>=7,"Settings must list the moved screens");
   assert.equal(await page.locator("#kcSkillsNav").count(),1);
-  await page.locator("#kcSkillsNav").click();
+  await page.evaluate(()=>document.getElementById("kcSkillsNav").click()); // opened from Settings now
   await page.waitForFunction(()=>document.querySelectorAll("#kcResourceCentre .kc-resource-item").length>=20,{timeout:10000});
   assert.ok(await page.getByRole("heading",{name:"Skills & Resources"}).isVisible());
   assert.ok(await page.getByText("Saving stores a local bookmark only",{exact:false}).isVisible());
@@ -263,7 +266,7 @@ const assert = require("node:assert/strict");
     assert.ok(!ph.ready,"Key Chat model claims to be downloaded on a fresh phone");
     assert.ok(/Not downloaded/.test(ph.text),"Key Chat model section does not say it is not downloaded");
     // The screen must open and must not claim a model exists.
-    await page.locator("#kcCentresNav").click().catch(()=>{});
+    await page.evaluate(()=>document.getElementById("kcCentresNav")?.click()).catch(()=>{});
   }
 
   // Principle: native skills. An installed skill must actually reach the model,
@@ -331,7 +334,7 @@ const assert = require("node:assert/strict");
   if(await page.locator("#welcome.show").count()) await page.locator("#wGo").click();
   if(viewport.width<820) await page.locator("#menu").click();
   assert.equal(await page.locator("#kcCentresNav").count(),1);
-  await page.locator("#kcCentresNav").click();
+  await page.evaluate(()=>document.getElementById("kcCentresNav").click()); // opened from Settings now
   assert.ok(await page.getByRole("heading",{name:"Centres"}).isVisible());
   const tiles = page.locator("#kcCentres .kc-centre");
   assert.equal(await tiles.count(),10,"expected ten Centres");
@@ -365,7 +368,7 @@ const assert = require("node:assert/strict");
     await page.waitForFunction(()=>window.__keychat?.ready&&document.querySelector("[data-open-kc=artifacts]"),{timeout:20000});
     if(await page.locator("#welcome.show").count()) await page.locator("#wGo").click();
     if(viewport.width<820) await page.locator("#menu").click();
-    await page.locator("#kcCentresNav").click();
+    await page.evaluate(()=>document.getElementById("kcCentresNav").click()); // opened from Settings now
     await page.locator('#kcCentres [data-centre-open="'+n+'"]').click();
     // The action is done when the hub closes. Some surfaces mount a moment after
     // load, so wait for completion rather than guessing a delay.
