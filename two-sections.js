@@ -11,6 +11,9 @@ const css=document.createElement("style");
 css.textContent=`
 #platinumBtn,#platinumNav,#agentNav,#earnNav,#plansNav,#kcCentresNav,#kcSkillsNav{display:none!important}
 .composer #routeBtn{display:none!important}
+/* iPhone Safari zooms the page whenever a text box under 16px gets focus, which slid screens
+   sideways (seen on Earn > Get paid). On phone-width screens every text box is 16px. */
+@media (max-width:820px){input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{font-size:16px!important}}
 #kcMore .srow{width:100%}#kcMore .chev{margin-left:auto;color:var(--muted);flex:none}`;
 document.head.appendChild(css);
 
