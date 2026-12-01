@@ -1628,7 +1628,7 @@ function msgHtml(m,i,last){
   }
   let body;
   if(m.error) body=`<div class="err">${esc(m.error)}</div>${m.fix==="key"?`<div class="fixit"><p>A free key of your own fixes this for good: it is yours alone, so nobody else can use it up. Key Chat never adds a charge on top of it &mdash; you pay the provider directly, or nothing at all on their free tier.</p><p class="fixit-h">Free, no card needed: <b>Groq</b>, <b>Google Gemini</b>, <b>Cerebras</b>.</p><button class="btn" data-settings type="button">Add a free key</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.trail&&m.trail.length?`<details class="trail" open><summary>What was tried</summary>${m.trail.map(t=>`<div>✗ ${esc(PROVIDERS[t.p]?.name||t.p)} · ${esc(t.m)} · ${esc(t.why||"")}</div>`).join("")}</details>`:""}`;
-  else if(m.image) body=`<img class="genimg" src="${m.image}" alt="${esc(m.prompt||"Generated image")}">${metaHtml(m)}`;
+  else if(m.image) body=`<img class="genimg" src="${m.image}" alt="${esc(m.prompt||"Generated image")}">${m.content?`<div class="b">${md(m.content)}</div>`:""}${metaHtml(m)}`;
   else if(m.file) body=`<div class="b">${md(m.content)}</div>${m.file.b64?`<button class="btn filedl" data-dl="${i}" type="button">Download ${esc(m.file.name)}</button>`:`<div class="muted">${esc(m.file.name)} was saved to your downloads.</div>`}${metaHtml(m)}`;
   else body=`<div class="b">${md(m.content)}</div>${metaHtml(m)}`;
   const asChat = (m.tool && m.tool!=="chat" && !m.error) ? `<button class="lnk aschat" data-aschat="${i}" type="button">Answer in chat instead</button>` : "";
@@ -1775,10 +1775,22 @@ async function answer(c, want){
   const bEl=node.querySelector(".b"); const ctl=new AbortController(); setBusy(ctl); let raf=0;
   try{
     if(W.tool === "edit-image"){
-      /* Be straight about it: there is no image-editing model wired in, so say so
-         rather than let a chat model write a tutorial nobody asked for. */
-      ai.content = "I can't edit a picture you send me yet \u2014 Key Chat can only create new images from a description. Nothing here can change the background of that photo.\n\nWhat I can do: describe the picture you want and I'll make a new one. Image editing needs a provider that offers it, which isn't set up on this app.";
-      ai.noEdit = true;
+      /* Background edits run on this phone (photo-edit.js). Other edits are not built, so say so. */
+      const lastU=[...c.msgs].reverse().find(m=>m.role==="user"), pic=(lastU?.att||[]).find(a=>a.kind==="img"&&a.data);
+      const ask=String(lastU?.content||"");
+      if(pic && window.kcPhotoEdit && /\b(background|backdrop|bg)\b/i.test(ask)){
+        try{
+          const r=await kcPhotoEdit.run(pic.data, ask, {stage, paint:p=>generateImage(p, ctl.signal)});
+          ai.image=r.data; ai.prompt=r.note; ai.content=r.note; ai.meta=r.meta||{model:"On this phone",ms:0};
+        }catch(e){
+          if(e.name==="AbortError"||e.stopped) throw e;
+          ai.content = e.soft ? e.message : "I couldn't change the background: "+e.message+".";
+          ai.noEdit = true;
+        }
+      } else {
+        ai.content = "I can change or remove the background of a photo of people, on this phone. Send the photo with, for example, \"change background to a beach\", \"white background\", \"blur the background\" or \"remove background\".\n\nOther edits to a photo you send, such as changing faces or clothes, are not built yet.";
+        ai.noEdit = true;
+      }
     }
     else if(W.tool === "pdf" || W.tool === "zip" || W.tool === "xlsx" || W.tool === "docx" || W.tool === "csv"){
       const f = await makeFile(W.tool, W.prompt || "", c, ctl.signal, stage);
@@ -2616,7 +2628,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
 
 <script>
 /* ===== v25 settings navigation and header model button ===== */
-(function(){ const KC_V="40", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
+(function(){ const KC_V="41", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
   const back={background:"general"};
   function go(p){ sh.dataset.page=p; sh.querySelectorAll(".spage").forEach(x=>x.classList.toggle("on",x.dataset.page===p)); $("#setTitle").textContent=T[p]||"Settings"; sh.querySelector(".bd").scrollTop=0; if(p==="home") sums(); }
   window.kcSettingsGo=go;
@@ -2875,6 +2887,7 @@ var homeGoal=false;
 <script src="premium-features.js?v=34-ui-fix"></script><script src="keychat-v28.js?v=1"></script>
 <script src="native.js?v=31"></script>
 <script src="local-ai.js?v=1"></script>
+<script src="photo-edit.js?v=1"></script>
 <script src="centres.js?v=3"></script>
 <script src="earn.js?v=1"></script>
 <script src="plans.js?v=1"></script>
