@@ -172,6 +172,30 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
   try{await window.__keychat.flush()}catch(_){}
   return null;
  }
+ /* Any skill listed on skills.sh can be added: its SKILL.md is read from the skill's own GitHub
+    repository (raw.githubusercontent.com) at the moment the user adds it, and kept on this phone. */
+ const RAW="https://raw.githubusercontent.com/";
+ async function getText(u){try{const r=await fetch(u,{cache:"no-store"});return r.ok?await r.text():null}catch(_){return null}}
+ async function fetchSkill(path){
+  const [owner,repo,skill]=path.split("/"), base=RAW+owner+"/"+repo+"/HEAD/";
+  const tries=["skills/"+skill+"/SKILL.md",skill+"/SKILL.md",".claude/skills/"+skill+"/SKILL.md","plugin/skills/"+skill+"/SKILL.md","plugins/"+skill+"/SKILL.md","SKILL.md"];
+  let text=null,where=null;
+  for(const t of tries){ text=await getText(base+t); if(text&&/^---[\s\S]*?name:/m.test(text)){ if(t!=="SKILL.md"||repo===skill||text.includes("name: "+skill)){where=t;break} } text=null; }
+  if(!text){ /* last try: ask GitHub for the repository's file list (60 lookups an hour without an account) */
+   try{const r=await fetch("https://api.github.com/repos/"+owner+"/"+repo+"/git/trees/HEAD?recursive=1");if(r.ok){const j=await r.json();
+    const hit=(j.tree||[]).map(x=>x.path).find(x=>x.endsWith("/"+skill+"/SKILL.md"))||(j.tree||[]).map(x=>x.path).find(x=>/(^|\/)SKILL\.md$/.test(x)&&x.toLowerCase().includes(skill.toLowerCase()));
+    if(hit){text=await getText(base+hit);where=hit}}}catch(_){}
+  }
+  if(!text) return {error:"Could not find "+skill+"'s instructions in "+owner+"/"+repo+". Open its source to check."};
+  let lic=null; for(const f of ["LICENSE","LICENSE.md","LICENSE.txt","license"]){ const t=await getText(base+f); if(t){ lic=t.split("\n").map(x=>x.trim()).filter(Boolean)[0].slice(0,60); break; } }
+  return {text,where,licence:lic};
+ }
+ async function addFromSkillsSh(item){
+  const got=await fetchSkill(item.shPath); if(got.error) return got.error;
+  const lic=got.licence?got.licence:"No licence file found: for your own use only";
+  if(!confirm("Add "+item.name+" to Key Chat?\n\nFetched from github.com/"+item.shPath.split("/").slice(0,2).join("/")+" ("+got.where+").\nLicence: "+lic+"\n\nIts instructions will be sent with your messages when they fit. Text only, no code is run."))return null;
+  return install({id:item.id,pkg:item.name,name:item.name,files:{[item.name+"/SKILL.md"]:got.text},licence:lic});
+ }
  async function uninstall(id){
   const S=window.__keychat?.S;if(!S||!S.plugins)return;
   S.plugins=S.plugins.filter(p=>p.id!==id);
@@ -232,6 +256,17 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
     const lic=make("span","kc-resource-meta","Text included under "+pk.licence);
     actions.append(lic);
    }
+   if(!pk&&item.shPath){
+    const have=isInstalled(item.id);
+    const act=button(have?"Remove from Key Chat":"Add to Key Chat","kc-resource-install"+(have?" on":""),async()=>{
+     if(have){await uninstall(item.id);render();return}
+     act.disabled=true;act.textContent="Fetching from GitHub…";
+     const err=await addFromSkillsSh(item);
+     if(err)status.textContent=err;
+     render();
+    });
+    act.setAttribute("data-install",item.id);actions.append(act);
+   }
    actions.append(save);article.append(top,desc,meta,actions);list.append(article);
   }
   if(filtered.length>CAP)list.append(make("p","hint","Narrow the search to see the rest. "+(filtered.length-CAP)+" more match."));
@@ -254,6 +289,16 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
     if(pr.ok){const pd=await pr.json();if(pd.schemaVersion===1&&Array.isArray(pd.packs))for(const pk of pd.packs)packs.set(pk.id,pk)}
    }catch(_){ /* the catalogue still works without installable packs */ }
    const seen=new Set();items=data.items.filter(x=>x&&typeof x.id==="string"&&!seen.has(x.id)&&typeof x.name==="string"&&typeof x.summary==="string"&&safeUrl(x.repository));items.forEach(x=>seen.add(x.id));
+   try{
+    const sr=await fetch(new URL("skills/sh-index.json",document.baseURI));
+    if(sr.ok){const sd=await sr.json(); if(sd.schemaVersion===1&&Array.isArray(sd.skills)){
+     const shOf=x=>(x.directory||"").replace(/^https:\/\/(www\.)?skills\.sh\//,"").replace(/\/$/,"");
+     for(const x of items){ const p=shOf(x); if(x.kind==="skill"&&p.split("/").length===3) x.shPath=p; }
+     const have=new Set(items.map(shOf));
+     sd.skills.forEach((p,i)=>{ if(typeof p!=="string"||p.split("/").length!==3||have.has(p))return; const [o,r,k]=p.split("/");
+      items.push({id:"shx-"+p,name:k,kind:"skill",category:"skills.sh",summary:"From "+o+"/"+r+". Add it and Key Chat fetches its instructions from GitHub.",source:o,repository:"https://github.com/"+o+"/"+r,directory:"https://www.skills.sh/"+p,risk:"review-required",shPath:p,rank:i}); });
+    }}
+   }catch(_){ /* the curated catalogue still works without the full index */ }
    for(const c of [...new Set(items.map(x=>x.category).filter(Boolean))].sort()){const o=make("option","",c);o.value=c;category.append(o)}
    render();
   }catch(err){status.textContent=err.message+"; reconnect or refresh the app to retry.";list.replaceChildren()}

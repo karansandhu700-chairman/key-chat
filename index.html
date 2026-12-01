@@ -2647,7 +2647,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
 
 <script>
 /* ===== v25 settings navigation and header model button ===== */
-(function(){ const KC_V="44", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
+(function(){ const KC_V="45", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
   const back={background:"general"};
   function go(p){ sh.dataset.page=p; sh.querySelectorAll(".spage").forEach(x=>x.classList.toggle("on",x.dataset.page===p)); $("#setTitle").textContent=T[p]||"Settings"; sh.querySelector(".bd").scrollTop=0; if(p==="home") sums(); }
   window.kcSettingsGo=go;
@@ -2904,7 +2904,7 @@ var homeGoal=false;
 })();
 </script>
 <script src="premium-features.js?v=34-ui-fix"></script><script src="keychat-v28.js?v=1"></script>
-<script src="native.js?v=31"></script>
+<script src="native.js?v=32"></script>
 <script src="local-ai.js?v=2"></script>
 <script src="photo-edit.js?v=1"></script>
 <script src="centres.js?v=4"></script>
