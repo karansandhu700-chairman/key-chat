@@ -37,7 +37,7 @@
   window.fetch=function(input,init){
    const u=typeof input==="string"?input:(input&&input.url)||"";
    /* one narrow exception: the one-time download of Key Chat's own model weights, only while the user's Download is running */
-   const modelGet=window.__kcModelDownload&&/^https:\/\/huggingface\.co\/mlc-ai\/Qwen3\.5-[\w.-]+-MLC\/resolve\/main\//.test(u);
+   const modelGet=window.__kcModelDownload&&/^https:\/\/(huggingface\.co\/mlc-ai\/[\w.-]+-MLC\/resolve\/main\/|github\.com\/karansandhu700-chairman\/key-chat\/releases\/download\/model-[\w.-]+-MLC\/)/.test(u);
    if(on&&!sameOrigin(u)&&!modelGet){note(u);return Promise.reject(new LocalOnlyBlocked(hostOf(u)))}
    return realFetch(input,init);
   };

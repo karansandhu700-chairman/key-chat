@@ -19,8 +19,17 @@ const SIZES={
  "Max":{label:"4B",mb:2390,mem:3.9,hf:"Qwen3.5-4B-q4f16_1-MLC",by:"Qwen3.5 4B by the Qwen team",note:"Strongest all-rounder and better at multi-step tasks. Needs about 3.9 GB of memory, above what iPhone Safari is reported to allow a page (about 1.5–1.9 GB), so it may close on iPhone. Try it on Android or iPad."}};
 const sizeOf=()=>{try{const v=localStorage.getItem(PICK);return SIZES[v]?v:"Coder"}catch(_){return "Coder"}};
 let SIZE=sizeOf();
-const cfg=sz=>({useIndexedDBCache:false,model_list:[{
-  model:"https://huggingface.co/mlc-ai/"+SIZES[sz].hf+"/resolve/main/",
+/* Model files are downloaded from Key Chat's own GitHub Releases (tag model-<name>), copied there by
+   .github/workflows/model-mirror.yml. If the phone's browser refuses GitHub's download links, the same
+   files come from huggingface.co/mlc-ai instead. The engine asks for a same-origin address and the
+   fetch wrapper below picks the source; IndexedDB storage is used so every request passes through it. */
+const REPO="karansandhu700-chairman/key-chat";
+const MODELS=new URL("__models/",document.baseURI).href;
+const ghUrl=(hf,f)=>`https://github.com/${REPO}/releases/download/model-${hf}/${f}`;
+const hfUrl=(hf,f)=>`https://huggingface.co/mlc-ai/${hf}/resolve/main/${f}`;
+let viaHF=(()=>{try{return localStorage.getItem("kc-models-via")==="hf"}catch(_){return false}})();
+const cfg=sz=>({cacheBackend:"indexeddb",model_list:[{
+  model:MODELS+SIZES[sz].hf+"/resolve/main/",
   model_id:MODEL_ID+"-"+sz,
   model_lib:VENDOR+"llm/"+SIZES[sz].hf.replace("-MLC","")+"_cs1k-webgpu.wasm",
   required_features:["shader-f16"],
@@ -37,7 +46,7 @@ const W=()=>lib||(lib=import(VENDOR+"webllm/web-llm.js"));
 
 function load(){
   if(engP) return engP;
-  state.loading=true; state.error=""; emit();
+  state.loading=true; state.error=""; viaHF=false; state.source=""; emit();
   engP=(async()=>{
     if(!("gpu" in navigator)) throw new Error("this browser has no WebGPU. On iPhone it needs iOS 26 or later");
     const L=await W();
@@ -118,8 +127,23 @@ async function serve(path,init){
 }
 
 const realFetch=window.fetch;
+async function modelFile(url,init){
+  const m=url.slice(MODELS.length).match(/^([^/]+)\/resolve\/main\/(.+)$/); if(!m) return new Response("not found",{status:404});
+  const [,hf,f]=m, opts={signal:init&&init.signal};
+  window.__kcModelDownload=true;
+  try{
+    if(!viaHF){
+      try{ const r=await realFetch(ghUrl(hf,f),opts); if(r.ok){ state.source="your GitHub"; return r; } }
+      catch(e){ if(e.name==="AbortError") throw e; }
+      viaHF=true; try{localStorage.setItem("kc-models-via","hf")}catch(_){}
+    }
+    state.source="Hugging Face";
+    return await realFetch(hfUrl(hf,f),opts);
+  }finally{ window.__kcModelDownload=false; }
+}
 window.fetch=function(input,init){
   const url=typeof input==="string"?input:input&&input.url||"";
+  if(url.startsWith(MODELS)) return modelFile(url,init);
   if(url.startsWith(API)) return serve(url.slice(API.length).split("?")[0],init||(input instanceof Request?{method:input.method,signal:input.signal}:{}));
   return realFetch.apply(this,arguments);
 };
@@ -170,7 +194,7 @@ function section(){
       <div class="kc-speed"><b>Big-model test</b><p>Running models of 35B and more on a phone means reading the needed parts from storage for every word. This measures how fast this phone can do that. It writes 128 MB, reads it back, then deletes it.</p>
       ${speed?speed.ok?`<p><b>Read ${speed.read} MB/s · write ${speed.write} MB/s.</b> A 35B model needs about 260 MB per word, so this phone could manage roughly ${(speed.read/260).toFixed(1)} words per second from storage alone (estimate, before caching).</p>`:`<p class="kc-phone-err">The test could not run: ${esc(speed.error)}</p>`:""}
       <button class="btn ghost" data-ph="speed"${speed===0?" disabled":""}>${speed===0?"Testing…":"Test storage speed"}</button></div>
-      <p class="hint">Use Wi-Fi. The model is downloaded once from Hugging Face, where its makers publish it; after that it runs offline. "Used first" answers with this model before any cloud model; local-only mode uses nothing else. Needs iOS 26 or later. Model: ${esc(z.by)}, Apache-2.0.</p>`;
+      <p class="hint">Use Wi-Fi. The model is downloaded once from Key Chat's own GitHub storage${state.source?` (this time: ${esc(state.source)})`:""}; after that it runs offline. "Used first" answers with this model before any cloud model; local-only mode uses nothing else. Needs iOS 26 or later. Model: ${esc(z.by)}, Apache-2.0.</p>`;
   };
   box.addEventListener("click",async e=>{
     const z=e.target.closest("[data-sz]"); if(z){ await setSize(z.dataset.sz); return; }

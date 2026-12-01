@@ -1,0 +1,42 @@
+name: Copy Key Chat models into GitHub Releases
+
+# Runs when models/mirror.json changes, or by hand. For each model it downloads
+# the files from huggingface.co/mlc-ai and attaches them to a release tagged
+# model-<name>, so Key Chat can download its own model from this repository.
+on:
+  push:
+    branches: [main]
+    paths: [models/mirror.json, .github/workflows/model-mirror.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy models
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for m in $(python3 -c "import json;print(' '.join(json.load(open('models/mirror.json'))['models']))"); do
+            tag="model-$m"
+            want=$(curl -fsSL "https://huggingface.co/api/models/mlc-ai/$m" | python3 -c "import json,sys;print('\n'.join(s['rfilename'] for s in json.load(sys.stdin)['siblings'] if s['rfilename'] not in ('.gitattributes',)))")
+            if ! gh release view "$tag" >/dev/null 2>&1; then
+              gh release create "$tag" --title "Key Chat model: $m" --notes "Copied unchanged from https://huggingface.co/mlc-ai/$m (Apache-2.0). Served to Key Chat so the phone downloads its model from this repository."
+            fi
+            have=$(gh release view "$tag" --json assets -q '.assets[].name' || true)
+            dir=$(mktemp -d)
+            for f in $want; do
+              name=$(basename "$f")
+              if echo "$have" | grep -qx "$name"; then continue; fi
+              curl -fsSL --retry 5 -o "$dir/$name" "https://huggingface.co/mlc-ai/$m/resolve/main/$f"
+              gh release upload "$tag" "$dir/$name" --clobber
+              rm -f "$dir/$name"
+            done
+            echo "$m: $(gh release view "$tag" --json assets -q '.assets|length') files"
+          done
