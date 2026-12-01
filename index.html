@@ -996,7 +996,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
       <label class="search" style="margin:0 0 6px"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="plugQ" placeholder="Search skills" autocomplete="off"></label>
       <div class="sec">Your skills</div>
       <ul id="plugList"></ul>
-    <div class="hint">Choose a ZIP containing SKILL.md. Enabled skills share their instructions with your selected model.</div>
+    <div class="hint">Choose a ZIP containing SKILL.md. With 3 or more skills on, Key Chat picks up to 2 that fit each message, on this phone, so the model only reads what it needs. Set a skill to Always to send it with every message.</div>
     <div class="lockrow"><button class="btn" id="chImport">Import skill ZIP</button></div><input type="file" id="chFile" accept=".zip,application/zip" hidden>
     </div>
     <div class="spage" data-page="memory">
@@ -1619,7 +1619,7 @@ function metaHtml(m){
   if(!m.meta) return ""; const x=m.meta, t=x.trail||[], shown=t.slice(-10), more=t.length-shown.length;
   const tried = x.failovers ? `<span class="tag">tried ${x.failovers+1} models</span>` : "";
   const tr = x.failovers ? `<details class="trail"><summary>Details</summary>${more>0?`<div>…${more} earlier attempts</div>`:""}${shown.map(r=>`<div>${r.ok?"✓":"✗"} ${esc(PROVIDERS[r.p]?.name||r.p)} · ${esc(r.m)}${r.ok?" · "+fmtMs(r.ms):" · "+esc(r.why)}</div>`).join("")}</details>`:"";
-  return `<div class="meta"><span class="tag">${esc(x.model)}</span><span class="tag">${fmtMs(x.ms)}</span>${tried}${x.fallback?`<span class="tag" title="Your chosen model was busy, so another model answered">${esc(String(x.fallback).split("/").pop())} was busy</span>`:""}${x.partial?'<span class="tag">cut off</span>':""}${x.stopped?'<span class="tag">stopped</span>':""}</div>${tr}`;
+  return `<div class="meta"><span class="tag">${esc(x.model)}</span>${(m.skills||[]).map(n=>`<span class="tag" title="Skill used for this reply">Skill: ${esc(n)}</span>`).join("")}<span class="tag">${fmtMs(x.ms)}</span>${tried}${x.fallback?`<span class="tag" title="Your chosen model was busy, so another model answered">${esc(String(x.fallback).split("/").pop())} was busy</span>`:""}${x.partial?'<span class="tag">cut off</span>':""}${x.stopped?'<span class="tag">stopped</span>':""}</div>${tr}`;
 }
 function msgHtml(m,i,last){
   if(m.role==="user"){
@@ -1794,7 +1794,7 @@ async function answer(c, want){
       const r=await routeChat(toApi(c.msgs.slice(0,-1)),{vision,search:searchOn},txt=>{
         cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ if(!txt){ bEl.innerHTML=THINK; bEl.classList.remove("cursor"); return; } bEl.innerHTML=md(memStrip(txt)); bEl.classList.add("cursor");
           if(thread.scrollHeight-thread.scrollTop-thread.clientHeight<160) thread.scrollTop=thread.scrollHeight; }); }, ctl.signal);
-      cancelAnimationFrame(raf); ai.content=memCapture(r.text); ai.meta=r.meta;
+      cancelAnimationFrame(raf); ai.content=memCapture(r.text); ai.meta=r.meta; if(lastSkills.length) ai.skills=lastSkills.slice();
     }
   }catch(err){ cancelAnimationFrame(raf); if(err.stopped) c.msgs.pop(); else { ai.error=err.message; ai.trail=err.trail; ai.fix=err.fix; } }
   setBusy(null); c.updated=Date.now(); save(); renderAll();
@@ -2546,14 +2546,30 @@ const MEM_RULE="MEMORY: When the user states a lasting fact about themselves, th
 const memStrip=t=>(t||"").replace(/\n?\[\[remember:[^\]]*\]\]?/gi,"").replace(/\n?\[\[rem[a-z]*:?[^\]]*$/i,"");
 function memAdd(f){ f=(f||"").trim().replace(/\s+/g," ").slice(0,300); if(f.length<4) return false; S.memory=S.memory||[]; if(S.memory.some(x=>x.toLowerCase()===f.toLowerCase())) return false; S.memory.push(f); if(S.memory.length>200) S.memory.shift(); return true; }
 function memCapture(t){ let n=0; (t||"").replace(/\[\[remember:([^\]]*)\]\]/gi,(_,f)=>{ if(memAdd(f)) n++; return ""; }); if(n){ save(); toast(n>1?`Saved ${n} memories`:"Saved to memory"); if(window.__chief) __chief.render(); } return memStrip(t).trim(); }
-function plugs(){ if(!S.plugins){ S.plugins=[]; if(S.chief?.files) S.plugins.push({id:"karan-chief",pkg:S.chief.pkg,name:S.chief.pkg,files:S.chief.files,on:!!S.chief.on}); delete S.chief; } return S.plugins; }
+function plugs(){ if(!S.plugins){ S.plugins=[]; if(S.chief?.files) S.plugins.push({id:"karan-chief",pkg:S.chief.pkg,name:S.chief.pkg,files:S.chief.files,on:!!S.chief.on}); delete S.chief; }
+  for(const p of S.plugins) if(p.always===undefined) p.always=(p.id==="karan-chief"); return S.plugins; }
 function plugItems(){ const P=plugs(); if(!P.length) return [{label:"Skills",sub:"None yet. Tap to import one in Settings",fn:()=>openSheet("#settings")}];
   const off=curChat()?.plugOff||[];
   return P.map(p=>({label:p.name,sub:!p.on?"Switched off in Settings":off.includes(p.id)?"Off for this chat, tap to turn on":"On for this chat, tap to turn off",on:p.on&&!off.includes(p.id),fn:()=>{
     if(!p.on){ toast("Turn it on in Settings first"); return; }
     const c=ensureChat(); c.plugOff=c.plugOff||[]; const k=c.plugOff.indexOf(p.id); if(k>=0) c.plugOff.splice(k,1); else c.plugOff.push(p.id); save(); renderAll(); toast(`${p.name} is ${k>=0?"on":"off"} for this chat`); }})); }
+/* Skill Intelligence: picks the skills that fit each message, on this phone, with no extra model call. */
+let lastSkills=[];
+const SK_STOP=new Set("the and for with that this from into your you are can how what when why who make help want need please about have just like some more than then them they will would could should give tell show use using get also only very not but all any one its our out was were has had been being does did done".split(" "));
+const SK_INTENT={development:/\b(code|coding|bug|function|api|deploy|build|app|react|python|javascript|typescript|html|css|error|debug|repo|git)\b/,design:/\b(design|ui|ux|layout|colou?r|font|logo|figma|mockup|screen|style)\b/,research:/\b(research|sources?|compare|look up|latest|study|evidence)\b/,data:/\b(data|csv|chart|spreadsheet|excel|sql|analy[sz]e|statistics)\b/,document:/\b(pdf|docx?|document|report|resume|letter|proposal|essay)\b/,testing:/\b(test|tests|testing|qa|playwright|verify)\b/,marketing:/\b(marketing|seo|ads?|campaign|brand|social|audience|copywriting)\b/,automation:/\b(automat\w*|schedule|workflow|cron|recurring)\b/,security:/\b(security|secure|vulnerab\w*|auth|password|xss|privacy)\b/,mobile:/\b(ios|android|iphone|mobile|pwa|desktop)\b/,business:/\b(invoice|client|pricing|revenue|sales|leads?|business)\b/,agent:/\b(agents?|subagents?|orchestrat\w*)\b/};
+const skStem=w=>w.length>4?w.replace(/(ing|ies|es|ed|s)$/,""):w;
+function skWords(t){ return (String(t).toLowerCase().match(/[a-z0-9][a-z0-9+#]{2,}/g)||[]).filter(w=>!SK_STOP.has(w)).map(skStem); }
+function skillCard(p){ if(p._card) return p._card; const md=(p.files||{})[p.pkg+"/SKILL.md"]||"", fm=(md.match(/^---([\s\S]*?)---/)||[])[1]||"", d=(fm.match(/^description:\s*(.+)$/m)||[])[1]||md.replace(/^---[\s\S]*?---/,"").slice(0,400);
+  const c=new Set(skWords(p.name.replace(/[-_]/g," ")+" "+d)); Object.defineProperty(p,"_card",{value:c,enumerable:false,configurable:true}); return c; }
+function pickSkills(list,msgs){ const last=[...msgs].reverse().find(m=>m.role==="user"), q=String(last?.content||""), ql=q.toLowerCase();
+  const always=list.filter(p=>p.always), rest=list.filter(p=>!p.always); if(rest.length<=2) return always.concat(rest); if(!q.trim()) return always;
+  const words=new Set(skWords(q)); for(const k in SK_INTENT) if(SK_INTENT[k].test(ql)) words.add(skStem(k));
+  const scored=rest.map(p=>{ const c=skillCard(p), nm=p.name.toLowerCase(); let s=0; for(const w of words) if(c.has(w)) s++; if(ql.includes(nm)||ql.includes(nm.replace(/[-_]/g," "))) s+=5; return {p,s}; })
+    .filter(x=>x.s>=1).sort((a,b)=>b.s-a.s).slice(0,2).map(x=>x.p);
+  return always.concat(scored); }
 function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
-  for(const C of plugs().filter(p=>p.on&&!off.includes(p.id))){ const base=C.pkg+"/", skill=C.files[base+"SKILL.md"]; if(skill){
+  const picked=pickSkills(plugs().filter(p=>p.on&&!off.includes(p.id)),msgs); lastSkills=picked.map(p=>p.name);
+  for(const C of picked){ const base=C.pkg+"/", skill=C.files[base+"SKILL.md"]; if(skill){
     parts.push(skill.replace(/^---[\s\S]*?---\s*/,""));
     parts.push("RUNTIME NOTE: You are running inside a private phone chat app. No email, CRM, deploy or other external tools are connected in this chat, so prepare plans, drafts and artifacts, and never claim an external action happened. Reference modules are supplied below only when relevant.");
     const last=[...msgs].reverse().find(m=>m.role==="user"), q=(last?.content||"").toLowerCase();
@@ -2570,7 +2586,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
       out[name]= meth===0? td.decode(raw) : meth===8? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text() : ""; }
     return out; }
   function render(){ const P=plugs(), on=P.filter(p=>p.on);
-    $("#plugList").innerHTML=P.map(p=>`<li><span>${esc(p.name)} <small style="color:var(--muted)">· ${Object.keys(p.files).length} files</small></span><span style="display:flex;gap:6px;flex:none"><button class="btn ghost" data-plon="${esc(p.id)}" style="padding:6px 10px;width:auto;margin:0">${p.on?"Switch off":"Switch on"}</button><button data-pldel="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">✕</button></span></li>`).join("")||`<li style="color:var(--muted)">Your imported skills will appear here.</li>`;
+    $("#plugList").innerHTML=P.map(p=>`<li><span>${esc(p.name)} <small style="color:var(--muted)">· ${Object.keys(p.files).length} files</small></span><span style="display:flex;gap:6px;flex:none">${p.on?`<button class="btn ghost" data-plal="${esc(p.id)}" style="padding:6px 10px;width:auto;margin:0" title="Auto: used only when the message fits. Always: sent with every message">${p.always?"Always":"Auto"}</button>`:""}<button class="btn ghost" data-plon="${esc(p.id)}" style="padding:6px 10px;width:auto;margin:0">${p.on?"Switch off":"Switch on"}</button><button data-pldel="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">✕</button></span></li>`).join("")||`<li style="color:var(--muted)">Your imported skills will appear here.</li>`;
     $("#routeBtn").firstChild.textContent=on.length?`${on[0].name} `:"KeyChat "; }
   $("#chImport").onclick=()=>$("#chFile").click();
   $("#chFile").onchange=async()=>{ const f=$("#chFile").files[0]; $("#chFile").value=""; if(!f) return;
@@ -2578,7 +2594,8 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
       const pick=skills.sort((a,b)=>files[b].length-files[a].length)[0], sourcePkg=pick.replace(/\/?SKILL\.md$/,""), pkg=sourcePkg||"imported-skill", keep={}; for(const k in files) if(sourcePkg ? k.startsWith(sourcePkg+"/") : true) keep[sourcePkg ? k : pkg+"/"+k]=files[k];
       const P=plugs(), name=sourcePkg ? sourcePkg.split("/").pop() : (f.name.replace(/\.zip$/i,"")||"Imported skill"), id=name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+uid().slice(0,4);
       const j=P.findIndex(p=>p.name===name); if(j>=0) P.splice(j,1); P.unshift({id,pkg,name,files:keep,on:true}); save(); render(); toast(`${name} is on`); }catch(e){ toast("Couldn't read that zip: "+e.message); } };
-  $("#plugList").onclick=async e=>{ const P=plugs(), tg=e.target.closest("[data-plon]"), dl=e.target.closest("[data-pldel]");
+  $("#plugList").onclick=async e=>{ const P=plugs(), tg=e.target.closest("[data-plon]"), dl=e.target.closest("[data-pldel]"), al=e.target.closest("[data-plal]");
+    if(al){ const p=P.find(x=>x.id===al.dataset.plal); if(p){ p.always=!p.always; save(); render(); toast(p.always?`${p.name} goes with every message`:`${p.name} is used only when a message fits it`); } return; }
     if(tg){ const p=P.find(x=>x.id===tg.dataset.plon); if(p){ p.on=!p.on; save(); render(); toast(`${p.name} is ${p.on?"on":"off"}`); } }
     if(dl){ const p=P.find(x=>x.id===dl.dataset.pldel); if(p&&await approve({tag:"Removes the plugin",who:p.name,title:`Remove ${p.name} from this phone`,rows:[["Keeps","Your chats and memory",""]]})){ S.plugins=plugs().filter(x=>x!==p); save(); render(); toast(`${p.name} removed`); } } };
   $("#memList").onclick=e=>{ const b=e.target.closest("[data-md]"); if(!b) return; S.memory.splice(+b.dataset.md,1); save(); render(); };
@@ -2599,7 +2616,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
 
 <script>
 /* ===== v25 settings navigation and header model button ===== */
-(function(){ const KC_V="39", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
+(function(){ const KC_V="40", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
   const back={background:"general"};
   function go(p){ sh.dataset.page=p; sh.querySelectorAll(".spage").forEach(x=>x.classList.toggle("on",x.dataset.page===p)); $("#setTitle").textContent=T[p]||"Settings"; sh.querySelector(".bd").scrollTop=0; if(p==="home") sums(); }
   window.kcSettingsGo=go;
@@ -2858,7 +2875,7 @@ var homeGoal=false;
 <script src="premium-features.js?v=34-ui-fix"></script><script src="keychat-v28.js?v=1"></script>
 <script src="native.js?v=31"></script>
 <script src="local-ai.js?v=1"></script>
-<script src="centres.js?v=2"></script>
+<script src="centres.js?v=3"></script>
 <script src="earn.js?v=1"></script>
 <script src="plans.js?v=1"></script>
 </body>

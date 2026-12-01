@@ -46,7 +46,7 @@
 
   {n:"03",name:"Skills & Resources Centre",status:"ready",
    what:"567 skills and tools \u2014 the public skills.sh listing plus curated entries from FMHY and project repositories.",
-   note:"The whole catalogue ships inside the app, so searching it sends nothing anywhere. Saving stores a bookmark in this browser. It never downloads or runs third-party code.",
+   note:"The whole catalogue ships inside the app, so searching it sends nothing anywhere. With 3 or more imported skills on, Key Chat picks up to 2 that fit each message, on this phone, plus any you set to Always. Saving stores a bookmark in this browser. It never downloads or runs third-party code.",
    action:"Open",run:()=>clickNav("kcSkillsNav")},
 
   {n:"04",name:"Developer Studio",status:"partial",
