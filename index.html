@@ -355,6 +355,17 @@ html[data-bg="sand"] .app::before{inset:-20%;background:radial-gradient(42% 36% 
 #lock .lk-logo{width:84px;height:84px;border-radius:22px;margin-bottom:10px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
 #lock .lk-name{font:600 22px/1.2 inherit;letter-spacing:-.02em;margin-bottom:18px}
 #lock .lk-form{display:flex;flex-direction:column;gap:10px;width:min(320px,86vw);margin:6px 0 10px}
+#kcSetup{align-items:flex-start;overflow:auto;padding:max(24px,env(safe-area-inset-top)) 16px 32px}
+#kcSetup .su-card{width:min(440px,100%);margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px 18px;box-shadow:0 18px 44px rgba(0,0,0,.12);color:var(--text)}
+#kcSetup h2{font-size:21px;margin:0 0 6px;letter-spacing:-.01em}
+#kcSetup .su-lead{font-size:14px;color:var(--muted);margin:0 0 14px;line-height:1.45}
+#kcSetup .su-step{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
+#kcSetup .su-t{font-weight:600;font-size:15px}
+#kcSetup .su-n{font-size:13px;color:var(--muted);line-height:1.4}
+#kcSetup .su-row{display:flex;gap:8px}#kcSetup .su-row .field{flex:1;min-width:0;font-size:16px}
+#kcSetup .su-ok{font-size:13px;color:#1f9d55;font-weight:600}
+#kcSetup .su-err{font-size:12.5px;color:#d0473a}
+#kcSetup .btn{border-radius:999px}#kcSetup #suDone{width:100%;margin-top:6px}
 #lock .lk-form .field{font-size:17px;text-align:center;padding:13px}
 #lock .lk-form .btn{border-radius:999px;padding:13px}
 #lock .lk-form.bad{animation:shake .35s}
@@ -1220,7 +1231,7 @@ const PROVIDERS = Object.fromEntries([
   P("groq","Groq","https://api.groq.com/openai/v1","free","https://console.groq.com/keys","Very fast. Powers the Search button (groq/compound) and backup voice-to-text.",
     {defaults:["llama-3.3-70b-versatile","openai/gpt-oss-120b","meta-llama/llama-4-scout-17b-16e-instruct"]}),
   P("google","Google Gemini","https://generativelanguage.googleapis.com/v1beta/openai","free","https://aistudio.google.com/apikey","Free key from Google AI Studio. Reads photos.",
-    {defaults:["gemini-2.5-flash","gemini-2.5-flash-lite"]}),
+    {defaults:["gemini-3.5-flash-lite","gemini-flash-lite-latest","gemini-flash-latest"]}),
   P("openrouter","OpenRouter","https://openrouter.ai/api/v1","free","https://openrouter.ai/keys","One key, many models. Only models ending in :free cost nothing.",{freeFilter:/:free$|\/free$/}),
   P("mistral","Mistral","https://api.mistral.ai/v1","free","https://console.mistral.ai/api-keys/","Free 'Experiment' plan.",{defaults:["mistral-small-latest"]}),
   P("cerebras","Cerebras","https://api.cerebras.ai/v1","free","https://cloud.cerebras.ai","Very fast open models. If it fails in the app, route it through your relay.",
@@ -1500,6 +1511,8 @@ Rules: answer the user directly in KC's normal voice; never mention "panelists",
 async function deepAnswer(apiMsgs, opts, onToken, signal){
   const cl=candidates(opts), panel=[], seen=new Set();
   for(const e of cl){ if(seen.has(e.p)) continue; seen.add(e.p); panel.push(e); if(panel.length===3) break; }
+  /* fewer than 3 providers reachable: fill the panel with different models from the same providers */
+  for(const e of cl){ if(panel.length===3) break; if(!panel.some(x=>x.p===e.p&&x.m===e.m)&&!PROVIDERS[e.p]?.phone) panel.push(e); }
   if(panel.length<2) return null;
   let done=0; const say=()=>onToken(`_Thinking deeply: ${done} of ${panel.length} models have answered…_`); say();
   const runs=await Promise.allSettled(panel.map(e=>routeChat(apiMsgs,{...opts,pin:e},()=>{},signal).then(r=>{done++; if(!signal.aborted) say(); return r;})));
@@ -1689,7 +1702,7 @@ function metaHtml(m){
   if(!m.meta) return ""; const x=m.meta, t=x.trail||[], shown=t.slice(-10), more=t.length-shown.length;
   const tried = x.failovers ? `<span class="tag">tried ${x.failovers+1} models</span>` : "";
   const tr = x.failovers ? `<details class="trail"><summary>Details</summary>${more>0?`<div>…${more} earlier attempts</div>`:""}${shown.map(r=>`<div>${r.ok?"✓":"✗"} ${esc(PROVIDERS[r.p]?.name||r.p)} · ${esc(r.m)}${r.ok?" · "+fmtMs(r.ms):" · "+esc(r.why)}</div>`).join("")}</details>`:"";
-  return `<div class="meta">${x.ocr?`<span class="tag" title="No photo-reading model was free, so KC read the text in your photo on this phone">Photo read on phone</span>`:""}${x.deep?`<span class="tag" title="Deep thinking: ${esc(x.deep.join(", "))} answered on their own, then ${esc(x.model)} compared them and wrote this">Deep · ${x.deep.length} models</span>`:""}<span class="tag">${esc(x.model)}</span>${(m.skills||[]).map(n=>`<span class="tag" title="Skill used for this reply">Skill: ${esc(n)}</span>`).join("")}<span class="tag">${fmtMs(x.ms)}</span>${tried}${x.fallback?`<span class="tag" title="Your chosen model was busy, so another model answered">${esc(String(x.fallback).split("/").pop())} was busy</span>`:""}${x.partial?'<span class="tag">cut off</span>':""}${x.stopped?'<span class="tag">stopped</span>':""}</div>${tr}`;
+  return `<div class="meta">${x.ocr?`<span class="tag" title="No photo-reading model was free, so KC read the text in your photo on this phone">Photo read on phone</span>`:""}${x.deep?`<span class="tag" title="Deep thinking: ${esc(x.deep.join(", "))} answered on their own, then ${esc(x.model)} compared them and wrote this">${x.deep.length} models + judge</span>`:""}<span class="tag">${esc(x.model)}</span>${(m.skills||[]).map(n=>`<span class="tag" title="Skill used for this reply">Skill: ${esc(n)}</span>`).join("")}<span class="tag">${fmtMs(x.ms)}</span>${tried}${x.fallback?`<span class="tag" title="Your chosen model was busy, so another model answered">${esc(String(x.fallback).split("/").pop())} was busy</span>`:""}${x.partial?'<span class="tag">cut off</span>':""}${x.stopped?'<span class="tag">stopped</span>':""}</div>${tr}`;
 }
 function msgHtml(m,i,last){
   if(m.role==="user"){
@@ -1697,7 +1710,7 @@ function msgHtml(m,i,last){
     return `<div class="msg user">${att?`<div class="atts">${att}</div>`:""}${m.content?`<div class="b">${esc(m.content)}</div>`:""}<div class="acts"><button data-copy="${i}" aria-label="Copy">${I.copy}</button><button data-edit="${i}" aria-label="Edit">${I.edit}</button></div></div>`;
   }
   let body;
-  if(m.error) body=`<div class="err">${esc(m.error)}</div>${m.fix==="key"&&window.kcPhone&&!kcPhone.ready?`<div class="fixit"><p>The free shared servers are busy or blocking requests right now. <b>KC's own model</b> runs on this phone with no server and no key, so it always answers: a one-time ${(kcPhone.SIZES[kcPhone.size]||{}).mb||1426} MB download, then it works offline.</p><button class="btn" data-phoneget type="button">Use KC's own model</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.fix==="key"&&window.kcPhone?.ready?`<div class="fixit"><p>KC's own model is on this phone. Try again and it will answer if the free servers are still busy.</p><button class="btn" data-regen type="button">Try again</button></div>`:""}${m.fix==="key"&&!window.kcPhone?`<div class="fixit"><p>A free key of your own fixes this for good: it is yours alone, so nobody else can use it up. KC never adds a charge on top of it &mdash; you pay the provider directly, or nothing at all on their free tier.</p><p class="fixit-h">Free, no card needed: <b>Groq</b>, <b>Google Gemini</b>, <b>Cerebras</b>.</p><button class="btn" data-settings type="button">Add a free key</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.trail&&m.trail.length?`<details class="trail" open><summary>What was tried</summary>${m.trail.map(t=>`<div>✗ ${esc(PROVIDERS[t.p]?.name||t.p)} · ${esc(t.m)} · ${esc(t.why||"")}</div>`).join("")}</details>`:""}`;
+  if(m.error) body=`<div class="err">${esc(m.error)}</div>${m.fix==="key"&&window.kcPhone&&!kcPhone.ready?`<div class="fixit"><p>The free shared servers are busy or blocking requests right now. <b>KC's own model</b> runs on this phone with no server and no key, so it always answers: a one-time ${(kcPhone.SIZES[kcPhone.size]||{}).mb||1426} MB download, then it works offline.</p><button class="btn" data-phoneget type="button">Use KC's own model</button> <button class="btn ghost" data-kcsetup type="button">Add a free key (1 min)</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.fix==="key"&&window.kcPhone?.ready?`<div class="fixit"><p>KC's own model is on this phone. Try again and it will answer if the free servers are still busy. A free key of your own stops this happening.</p><button class="btn" data-regen type="button">Try again</button> <button class="btn ghost" data-kcsetup type="button">Add a free key (1 min)</button></div>`:""}${m.fix==="key"&&!window.kcPhone?`<div class="fixit"><p>A free key of your own fixes this for good: it is yours alone, so nobody else can use it up. KC never adds a charge on top of it &mdash; you pay the provider directly, or nothing at all on their free tier.</p><p class="fixit-h">Free, no card needed: <b>Groq</b>, <b>Google Gemini</b>, <b>Cerebras</b>.</p><button class="btn" data-settings type="button">Add a free key</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.trail&&m.trail.length?`<details class="trail" open><summary>What was tried</summary>${m.trail.map(t=>`<div>✗ ${esc(PROVIDERS[t.p]?.name||t.p)} · ${esc(t.m)} · ${esc(t.why||"")}</div>`).join("")}</details>`:""}`;
   else if(m.image) body=`<img class="genimg" src="${m.image}" alt="${esc(m.prompt||"Generated image")}">${m.content?`<div class="b">${md(m.content)}</div>`:""}${metaHtml(m)}`;
   else if(m.file) body=`<div class="b">${md(m.content)}</div>${m.file.b64?`<button class="btn filedl" data-dl="${i}" type="button">Download ${esc(m.file.name)}</button>`:`<div class="muted">${esc(m.file.name)} was saved to your downloads.</div>`}${metaHtml(m)}`;
   else body=`<div class="b">${md(m.content)}</div>${metaHtml(m)}`;
@@ -2751,7 +2764,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
 
 <script>
 /* ===== v25 settings navigation and header model button ===== */
-(function(){ const KC_V="54", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
+(function(){ const KC_V="55", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
   const back={background:"general"};
   function go(p){ sh.dataset.page=p; sh.querySelectorAll(".spage").forEach(x=>x.classList.toggle("on",x.dataset.page===p)); $("#setTitle").textContent=T[p]||"Settings"; sh.querySelector(".bd").scrollTop=0; if(p==="home") sums(); }
   window.kcSettingsGo=go;
@@ -3015,6 +3028,7 @@ var homeGoal=false;
 <script src="earn.js?v=1"></script>
 <script src="plans.js?v=1"></script>
 <script src="two-sections.js?v=3"></script>
+<script src="setup.js?v=1"></script>
 </body>
 </html>
 
