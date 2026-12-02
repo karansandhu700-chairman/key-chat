@@ -1,4 +1,4 @@
-// Keylyra personal relay — a free Cloudflare Worker.
+// KC personal relay — a free Cloudflare Worker.
 // Lets the app reach AI providers that block direct browser calls
 // (Ollama Cloud, OpenCode Zen, NVIDIA, Kilo, Z.ai, GitHub Models, SambaNova, ...).
 //
@@ -10,7 +10,7 @@
 // Deploy: dash.cloudflare.com > Workers & Pages > Create > "Hello World" Worker >
 //   Edit code > paste this file > Deploy. Then Settings > Variables and Secrets >
 //   add Secret RELAY_TOKEN = any long random text. Put the worker URL and the same
-//   text into Keylyra > Settings > Relay.
+//   text into KC > Settings > Relay.
 
 const ALLOW = new Set([
   "ollama.com", "opencode.ai", "integrate.api.nvidia.com", "api.kilo.ai",

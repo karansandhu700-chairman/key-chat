@@ -1,4 +1,4 @@
-/* Keylyra Platinum Native: additions use the original app's state and router. */
+/* KC Platinum Native: additions use the original app's state and router. */
 (()=>{
 "use strict";
 const q=(x,r=document)=>r.querySelector(x);
@@ -132,7 +132,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
  const card=make("div","card kc-resource-card"),header=make("div","hd"),heading=make("h2","", "Skills & Resources");
  heading.id="kcResourceTitle";const close=button("×","iconbtn",()=>sheet.classList.remove("show"));close.setAttribute("aria-label","Close Skills & Resources");
  header.append(heading,close);
- const body=make("div","bd"),intro=make("p","hint","Every skill, tool and link Keylyra holds: its own skill library, the skills.sh listing and the lists you chose. Add to Keylyra puts a skill\u2019s instructions into your chats (text only, nothing is run), and the licence is shown first. Install counts are popularity, not safety; \u201cno audit result\u201d means nobody has checked.");
+ const body=make("div","bd"),intro=make("p","hint","Every skill, tool and link KC holds: its own skill library, the skills.sh listing and the lists you chose. Add to KC puts a skill\u2019s instructions into your chats (text only, nothing is run), and the licence is shown first. Install counts are popularity, not safety; \u201cno audit result\u201d means nobody has checked.");
  const search=make("input","field");search.type="search";search.placeholder="Search skills, tools and resources";search.setAttribute("aria-label","Search skills and resources");
  const controls=make("div","kc-resource-controls"),category=make("select","field");category.setAttribute("aria-label","Filter by category");
  const order=make("select","field");order.setAttribute("aria-label","Order results");
@@ -169,7 +169,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
  const isInstalled=id=>installed().some(p=>p.id===id);
  async function install(pk){
   const S=window.__keychat?.S;
-  if(!S)return "Keylyra is still starting. Try again in a moment.";
+  if(!S)return "KC is still starting. Try again in a moment.";
   S.plugins=S.plugins||[];
   if(S.plugins.some(p=>p.id===pk.id))return null;
   S.plugins.push({id:pk.id,pkg:pk.pkg,name:pk.name,files:Object.assign({},pk.files),on:true});
@@ -197,16 +197,16 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
  async function addFromSkillsSh(item){
   const got=await fetchSkill(item.shPath); if(got.error) return got.error;
   const lic=got.licence?got.licence:"No licence file found: for your own use only";
-  if(!confirm("Add "+item.name+" to Keylyra?\n\nFetched from github.com/"+item.shPath.split("/").slice(0,2).join("/")+" ("+got.where+").\nLicence: "+lic+"\n\nIts instructions will be sent with your messages when they fit. Text only, no code is run."))return null;
+  if(!confirm("Add "+item.name+" to KC?\n\nFetched from github.com/"+item.shPath.split("/").slice(0,2).join("/")+" ("+got.where+").\nLicence: "+lic+"\n\nIts instructions will be sent with your messages when they fit. Text only, no code is run."))return null;
   return install({id:item.id,pkg:item.name,name:item.name,files:{[item.name+"/SKILL.md"]:got.text},licence:lic});
  }
- /* Texts copied into Keylyra (skills/lib/…) under their own licence, or one exact file on GitHub when the list has no licence. */
+ /* Texts copied into KC (skills/lib/…) under their own licence, or one exact file on GitHub when the list has no licence. */
  async function addFromLib(item){
   let text=null,where,lic;
-  if(item.lib){ text=await getText(new URL(item.lib,document.baseURI).href); where="Keylyra's own copy"; lic=item.licence||"See source"; }
+  if(item.lib){ text=await getText(new URL(item.lib,document.baseURI).href); where="KC's own copy"; lic=item.licence||"See source"; }
   else if(item.ghFile){ const [o,r,...rest]=item.ghFile.split("/"); text=await getText(RAW+o+"/"+r+"/HEAD/"+rest.join("/")); where="github.com/"+o+"/"+r; lic="No licence file found: for your own use only"; }
   if(!text) return "Could not read "+item.name+". Check your connection and try again.";
-  if(!confirm("Add "+item.name+" to Keylyra?\n\nFrom "+where+".\nLicence: "+lic+"\n\nIts instructions will be sent with your messages when they fit. Text only, no code is run."))return null;
+  if(!confirm("Add "+item.name+" to KC?\n\nFrom "+where+".\nLicence: "+lic+"\n\nIts instructions will be sent with your messages when they fit. Text only, no code is run."))return null;
   const nm=item.name.replace(/[^\w .-]/g,"").slice(0,60)||"skill";
   return install({id:item.id,pkg:nm,name:item.name,files:{[nm+"/SKILL.md"]:text},licence:lic});
  }
@@ -258,9 +258,9 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
    const pk=packs.get(item.id);
    if(pk){
     const have=isInstalled(pk.id);
-    const act=button(have?"Remove from Keylyra":"Add to Keylyra","kc-resource-install"+(have?" on":""),async()=>{
+    const act=button(have?"Remove from KC":"Add to KC","kc-resource-install"+(have?" on":""),async()=>{
      if(have){await uninstall(pk.id);render();return}
-     if(!confirm("Add "+pk.name+" to Keylyra?\n\nIts instructions will be sent with your messages so the model follows them. It is text only \u2014 no code is run.\n\nLicence: "+pk.licence))return;
+     if(!confirm("Add "+pk.name+" to KC?\n\nIts instructions will be sent with your messages so the model follows them. It is text only \u2014 no code is run.\n\nLicence: "+pk.licence))return;
      const err=await install(pk);
      if(err){status.textContent=err;return}
      render();
@@ -272,7 +272,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
    }
    if(!pk&&(item.lib||item.ghFile)){
     const have=isInstalled(item.id);
-    const act=button(have?"Remove from Keylyra":"Add to Keylyra","kc-resource-install"+(have?" on":""),async()=>{
+    const act=button(have?"Remove from KC":"Add to KC","kc-resource-install"+(have?" on":""),async()=>{
      if(have){await uninstall(item.id);render();return}
      act.disabled=true;act.textContent="Adding\u2026";
      const err=await addFromLib(item); if(err)status.textContent=err; render();
@@ -282,7 +282,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
    }
    if(!pk&&item.shPath){
     const have=isInstalled(item.id);
-    const act=button(have?"Remove from Keylyra":"Add to Keylyra","kc-resource-install"+(have?" on":""),async()=>{
+    const act=button(have?"Remove from KC":"Add to KC","kc-resource-install"+(have?" on":""),async()=>{
      if(have){await uninstall(item.id);render();return}
      act.disabled=true;act.textContent="Fetching from GitHub…";
      const err=await addFromSkillsSh(item);
@@ -297,7 +297,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
  }
  for(const name of ["All","Official","Skills","Tools","Links","Saved"])tabs.append(button(name,"kc-resource-tab"+(name===mode?" on":""),async()=>{mode=name;for(const b of tabs.children)b.classList.toggle("on",b.textContent===mode);if(name==="Links")await loadLinks();render()}));
  category.addEventListener("change",render);order.addEventListener("change",render);search.addEventListener("input",render);
- /* Paste any GitHub link: every SKILL.md in it is added to Keylyra (licence shown first). A list with no
+ /* Paste any GitHub link: every SKILL.md in it is added to KC (licence shown first). A list with no
     skills (an "awesome" list) has the links in its README added to Links instead, kept on this phone. */
  const ghRow=make("div","kc-gh-row"),ghIn=make("input","field");ghIn.type="url";ghIn.placeholder="Paste a GitHub link to add everything in it";ghIn.setAttribute("aria-label","GitHub link to add");
  const USERLISTS="keychat.user-lists.v1";
@@ -323,7 +323,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
     const name=(text.match(/^name:\s*(.+)$/m)||[])[1]?.trim().replace(/^["']|["']$/g,"")||pth.split("/").slice(-2,-1)[0]||r;
     const nm=name.replace(/[^\w .-]/g,"").slice(0,60)||"skill";
     const err=await install({id:"gh-"+o+"/"+r+"/"+pth,pkg:nm,name,files:{[nm+"/SKILL.md"]:text},licence:licTxt}); if(!err) n++; }
-   return "Added "+n+" skill"+(n===1?"":"s")+" from "+o+"/"+r+". Keylyra uses them when a message fits.";
+   return "Added "+n+" skill"+(n===1?"":"s")+" from "+o+"/"+r+". KC uses them when a message fits.";
   }
   const rd=tree.find(x=>/^readme\.md$/i.test(x)); const md=rd?await getText(base+rd):null;
   if(!md) return "No skills or README links found in "+o+"/"+r+".";
@@ -366,7 +366,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
      for(const x of items){ const p=shOf(x); if(x.kind==="skill"&&p.split("/").length===3) x.shPath=p; }
      const have=new Set(items.map(shOf));
      sd.skills.forEach((p,i)=>{ if(typeof p!=="string"||p.split("/").length!==3||have.has(p))return; const [o,r,k]=p.split("/");
-      items.push({id:"shx-"+p,name:k,kind:"skill",category:"skills.sh",summary:"From "+o+"/"+r+". Add it and Keylyra fetches its instructions from GitHub.",source:o,repository:"https://github.com/"+o+"/"+r,directory:"https://www.skills.sh/"+p,risk:"review-required",shPath:p,rank:i}); });
+      items.push({id:"shx-"+p,name:k,kind:"skill",category:"skills.sh",summary:"From "+o+"/"+r+". Add it and KC fetches its instructions from GitHub.",source:o,repository:"https://github.com/"+o+"/"+r,directory:"https://www.skills.sh/"+p,risk:"review-required",shPath:p,rank:i}); });
     }}
    }catch(_){ /* the curated catalogue still works without the full index */ }
    for(const c of [...new Set(items.map(x=>x.category).filter(Boolean))].sort()){const o=make("option","",c);o.value=c;category.append(o)}

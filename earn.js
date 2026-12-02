@@ -1,6 +1,6 @@
-/* Keylyra Earn desk: offers, leads, AI drafts, invoices and a paid tracker.
+/* KC Earn desk: offers, leads, AI drafts, invoices and a paid tracker.
    Everything stays on this device (localStorage "kc-earn-v1"). Nothing is sent anywhere by this file:
-   the only network call is the normal Keylyra router, used to draft text that you review and send yourself. */
+   the only network call is the normal KC router, used to draft text that you review and send yourself. */
 (function(){
 "use strict";
 if(window.__kcEarn) return; window.__kcEarn=true;
@@ -109,7 +109,7 @@ function viewLeads(){
       <select class="field" data-act="leadOffer" data-id="${esc(l.id)}">${offerOptions(l.offerId)}</select></div>
       <textarea class="field" data-act="note" data-id="${esc(l.id)}" placeholder="What did you notice about them? Facts only." style="margin-top:8px">${esc(l.note||"")}</textarea>
       <div class="ea-row"><button class="btn" data-act="draft" data-kind="pitch" data-id="${esc(l.id)}">${busy?"Stop":"Draft pitch"}</button><button class="btn ghost" data-act="draft" data-kind="follow" data-id="${esc(l.id)}"${busy?" disabled":""}>Draft follow-up</button><button class="btn ghost" data-act="toInvoice" data-id="${esc(l.id)}">Invoice</button><button class="btn ghost" data-act="delLead" data-id="${esc(l.id)}">Delete</button></div>
-      ${d||busy?`<textarea class="field" data-act="draftText" data-id="${esc(l.id)}" style="margin-top:8px;min-height:120px" aria-label="Draft message">${esc(d)}</textarea><div class="ea-row"><button class="btn ghost" data-act="copy" data-id="${esc(l.id)}">Copy draft</button></div><p class="ea-note">Draft only. Keylyra never sends it. Check every line before you do.</p>`:""}
+      ${d||busy?`<textarea class="field" data-act="draftText" data-id="${esc(l.id)}" style="margin-top:8px;min-height:120px" aria-label="Draft message">${esc(d)}</textarea><div class="ea-row"><button class="btn ghost" data-act="copy" data-id="${esc(l.id)}">Copy draft</button></div><p class="ea-note">Draft only. KC never sends it. Check every line before you do.</p>`:""}
       ${o?`<p class="ea-note">Offer: ${esc(o.name)}, ${esc(money(o.price,o.cur))}</p>`:""}</div>`;
   }).join("");
   h+=`<div class="ea-sec">Add a lead</div><div class="ea-card">
@@ -176,7 +176,7 @@ function render(){
   prefill=null;
 }
 
-/* ---------- drafting through the Keylyra router ---------- */
+/* ---------- drafting through the KC router ---------- */
 function senderName(){ return (D.profile&&D.profile.name)||"[Your name]"; }
 async function draft(id,kind){
   const l=lead(id); if(!l) return;
@@ -264,7 +264,7 @@ body.addEventListener("click",e=>{ const b=e.target.closest("[data-act]"); if(!b
 body.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="eaImp"&&t.files&&t.files[0]){
-    const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d||typeof d!=="object"||!Array.isArray(d.offers)||!Array.isArray(d.leads)||!Array.isArray(d.invoices)) throw 0; if(!confirm("Replace your current Earn data with this backup?")) return; D=Object.assign(blank(),d); save(); render(); say("Backup restored"); }catch(x){ say("That file is not a Keylyra Earn backup"); } };
+    const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d||typeof d!=="object"||!Array.isArray(d.offers)||!Array.isArray(d.leads)||!Array.isArray(d.invoices)) throw 0; if(!confirm("Replace your current Earn data with this backup?")) return; D=Object.assign(blank(),d); save(); render(); say("Backup restored"); }catch(x){ say("That file is not a KC Earn backup"); } };
     r.readAsText(t.files[0]); t.value=""; return;
   }
   const id=t.dataset&&t.dataset.id, l=id&&lead(id);

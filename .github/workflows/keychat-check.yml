@@ -1,4 +1,4 @@
-name: Keylyra browser checks
+name: KC browser checks
 on:
   push:
     branches: [complete-continuity-tools, premium-file-studio, main]

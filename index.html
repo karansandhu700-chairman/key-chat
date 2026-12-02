@@ -5,14 +5,14 @@
 <script src="phone-model.js?v=2"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Keylyra</title>
+<title>KC</title>
 <meta name="description" content="Chat and build from your phone with your own API keys. No credits, no markup, no subscription for the models — you pay the provider directly, or use the free ones.">
 <meta name="theme-color" content="#0a0907">
 
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Keylyra">
+<meta name="apple-mobile-web-app-title" content="KC">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
@@ -542,7 +542,7 @@ html[data-light] .toast{background:rgba(255,255,255,.92);color:#111}
 @keyframes kcLightSweep{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.main::before,.main::after,#lock::before,#lock::after,#welcome::before,#welcome::after{animation:none!important}}
 
 
-/* ===== Keylyra information architecture refinement ===== */
+/* ===== KC information architecture refinement ===== */
 .routehd>div:first-child,.agentHeading{display:flex;flex-direction:column;gap:2px;min-width:0}
 .routehd small,.agentHeading small{font-size:12px;font-weight:500;color:var(--muted);white-space:normal}
 .routebd{background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
@@ -767,7 +767,7 @@ html[data-light] #agent #aFSeg button.on{background:#fff}
 #kcCreateHub .kc-create-shell>footer{flex:none;justify-content:flex-end}
 }
 </style><!-- key-chat-ui-fix --><style>
-/* Keylyra: mobile-first Studio and Skills refresh.
+/* KC: mobile-first Studio and Skills refresh.
    Load AFTER the existing inline styles in index.html. */
 #kcCreateHub {
   background: rgba(0,0,0,.58);
@@ -936,7 +936,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
 <div id="vfull" data-st="listening"><div class="orb"></div><p id="vfullTxt">Listening…</p><button class="end" id="vfullEnd">End</button></div>
 <div class="app" id="app">
   <aside class="side" id="side">
-    <div class="top"><span class="brand brandmark" aria-label="Keylyra"></span><b class="sidetitle">Keylyra</b><button class="gbtn" id="searchToggle" aria-label="Search chats"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="iconbtn" id="closeSide" aria-label="Close sidebar"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button></div>
+    <div class="top"><span class="brand brandmark" aria-label="KC"></span><b class="sidetitle">KC</b><button class="gbtn" id="searchToggle" aria-label="Search chats"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="iconbtn" id="closeSide" aria-label="Close sidebar"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button></div>
     <label class="search hidden" id="searchBox"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search chats" autocomplete="off"></label>
     <nav class="snav">
       <button class="navitem" id="platinumNav" type="button">✦ Platinum Intelligence</button>
@@ -945,24 +945,24 @@ html[data-light] #kcCreateHub .kc-create-shell {
     </nav>
     <div class="sdiv"></div>
     <div class="chats" id="chats"></div>
-    <div class="sfoot"><button class="newpill" id="newChat2"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Chat</button><button class="avatar keychat-avatar" id="openSettings" aria-label="Keylyra settings and AI providers"><img src="monogram.png" alt="Keylyra logo"></button></div>
+    <div class="sfoot"><button class="newpill" id="newChat2"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Chat</button><button class="avatar keychat-avatar" id="openSettings" aria-label="KC settings and AI providers"><img src="monogram.png" alt="KC logo"></button></div>
   </aside>
   <div class="scrim" id="scrim"></div>
   <main class="main">
     <header>
-      <img class="premium-logo" src="icon-512.png" alt="Keylyra" width="48" height="48">
+      <img class="premium-logo" src="icon-512.png" alt="KC" width="48" height="48">
       <button class="gbtn" id="menu" aria-label="Open sidebar"><svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h9"/></svg></button>
       <div class="seg2"><button class="on" id="segChat" type="button">Chat</button><button id="agentBtn" type="button">Workspace</button><button id="platinumBtn" type="button">Intelligence</button></div>
       <button class="gbtn" id="newChat" aria-label="New chat"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
     </header>
-    <div class="banner hidden" id="installBanner"><span>Install: tap <b>Share</b> then <b>Add to Home Screen</b> to use Keylyra like an app.</span><button id="dismissInstall" aria-label="Dismiss">✕</button></div>
+    <div class="banner hidden" id="installBanner"><span>Install: tap <b>Share</b> then <b>Add to Home Screen</b> to use KC like an app.</span><button id="dismissInstall" aria-label="Dismiss">✕</button></div>
     <div class="thread" id="thread"></div>
     <div class="composer">
       <div class="box">
         <div id="vbar" class="hidden"><span class="dot"></span><span id="vtxt">Listening…</span><button class="go hidden" id="vsend">Send</button><button id="vend">End voice</button></div>
         <div class="editing hidden" id="editing">Editing a message: sending replaces it and everything after it. <button id="cancelEdit">Cancel</button></div>
         <div class="pending hidden" id="pending"></div>
-        <textarea id="input" rows="1" placeholder="Message Keylyra" enterkeyhint="send"></textarea>
+        <textarea id="input" rows="1" placeholder="Message KC" enterkeyhint="send"></textarea>
         <div class="row">
           <button class="round" id="attachBtn" aria-label="Attach photo or file"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
           
@@ -970,7 +970,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
           <button class="pill" id="imageBtn" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Image</button>
           <button class="mlabel" id="routeBtn" aria-label="Model and speed"><b id="modeLabel">Auto</b> <span id="speedChip">Balanced</span></button>
           <button class="round" id="micBtn" aria-label="Voice input"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-          <button class="round" id="voiceBtn" aria-label="Talk with Keylyra"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></button>
+          <button class="round" id="voiceBtn" aria-label="Talk with KC"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></button>
           <button class="send" id="sendBtn" aria-label="Send" disabled><svg viewBox="0 0 24 24" id="sendIco"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
         </div>
       </div>
@@ -1003,7 +1003,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
       <label class="search" style="margin:0 0 6px"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="plugQ" placeholder="Search skills" autocomplete="off"></label>
       <div class="sec">Your skills</div>
       <ul id="plugList"></ul>
-    <div class="hint">Choose a ZIP containing SKILL.md. With 3 or more skills on, Keylyra picks up to 2 that fit each message, on this phone, so the model only reads what it needs. Set a skill to Always to send it with every message.</div>
+    <div class="hint">Choose a ZIP containing SKILL.md. With 3 or more skills on, KC picks up to 2 that fit each message, on this phone, so the model only reads what it needs. Set a skill to Always to send it with every message.</div>
     <div class="lockrow"><button class="btn" id="chImport">Import skill ZIP</button></div><input type="file" id="chFile" accept=".zip,application/zip" hidden>
     </div>
     <div class="spage" data-page="memory">
@@ -1015,7 +1015,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
     <div class="spage" data-page="personality">
       <div class="sec" style="margin-top:0">Instructions for every chat</div>
     <textarea class="field" id="sysPrompt" rows="3" placeholder="e.g. Answer briefly. I'm based in India."></textarea>
-      <div class="hint">Keylyra follows these in every new reply.</div>
+      <div class="hint">KC follows these in every new reply.</div>
     </div>
     <div class="spage" data-page="voice">
       <div class="sec" style="margin-top:0">Read aloud voice</div>
@@ -1050,7 +1050,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
   </div>
 </div></div>
 
-<div class="ov" id="welcome"><div class="wcard"><img class="wlogo" src="monogram.png" alt="Keylyra logo" width="120" height="120"><h2>Welcome</h2><p style="margin:0 auto 8px">Your private AI workspace. Everything stays on this phone.</p><button class="btn" id="wGo">Get started</button><button class="btn ghost" id="wPin">Set a PIN first</button></div></div>
+<div class="ov" id="welcome"><div class="wcard"><img class="wlogo" src="monogram.png" alt="KC logo" width="120" height="120"><h2>Welcome</h2><p style="margin:0 auto 8px">Your private AI workspace. Everything stays on this phone.</p><button class="btn" id="wGo">Get started</button><button class="btn ghost" id="wPin">Set a PIN first</button></div></div>
 <div class="ov" id="lock"><h2 id="lkTitle">Enter your password</h2><p id="lkMsg"></p>
   <form id="lkForm" class="lk-form" autocomplete="on" onsubmit="return false"><input type="text" name="username" value="owner" autocomplete="username" hidden>
     <input class="field" id="lkPw" type="password" placeholder="Password" autocomplete="current-password" enterkeyhint="go">
@@ -1084,7 +1084,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
     <div class="acts"><button class="no" id="apNo">Reject</button><button class="ok" id="apOk">Approve</button></div></div></div>
 </div></div>
 <div class="sheet" id="routing"><div class="card">
-  <div class="hd routehd"><div><b>Model routing</b><small>Control how Keylyra prepares, selects and fails over between models.</small></div><button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="hd routehd"><div><b>Model routing</b><small>Control how KC prepares, selects and fails over between models.</small></div><button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="bd routebd">
     <div id="routeSummary" class="routeSummary" aria-live="polite"></div>
     <div class="routeGrid">
@@ -1124,7 +1124,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
 <div class="sheet" id="platinum"><div class="card">
   <div class="hd"><div><b>Platinum Intelligence</b><small style="display:block;color:var(--muted);font-size:12px;margin-top:2px">Private on this device</small></div><button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="bd">
-    <p class="platinum-intro">Your private control layer for choosing how Keylyra thinks and routes. It uses your existing connections only—no account, billing, or telemetry is added.</p>
+    <p class="platinum-intro">Your private control layer for choosing how KC thinks and routes. It uses your existing connections only—no account, billing, or telemetry is added.</p>
     <div class="sec" style="margin-top:0">Choose a response profile</div>
     <div class="platinum-grid" id="platinumProfiles">
       <button class="platinum-profile" data-platinum="fast"><b>Fast</b><small>Shortest wait, direct answers, rapid failover.</small></button>
@@ -1141,7 +1141,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
 
 <div class="sheet" id="agent"><div class="card home">
   <div id="aHomeV">
-    <div class="ahd"><button class="gbtn" id="aMenuBtn" aria-label="Back to Keylyra"><svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h9"/></svg></button><button class="atitle" id="aTitleBtn">Code <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><button class="gbtn" id="aSearchBtn" aria-label="Search Code chats"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></div>
+    <div class="ahd"><button class="gbtn" id="aMenuBtn" aria-label="Back to KC"><svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h9"/></svg></button><button class="atitle" id="aTitleBtn">Code <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><button class="gbtn" id="aSearchBtn" aria-label="Search Code chats"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></div>
     <label class="search hidden" id="aSearchBox"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="aQ" placeholder="Search Code chats" autocomplete="off"></label>
     <div id="aHist"></div>
     <div class="apill"><button class="round" id="aHPlus" aria-label="Choose mode"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="aHIn" rows="1" placeholder="What should we build?"></textarea><button class="round amic" data-for="aHIn" aria-label="Dictate"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="asend" id="aHGo" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
@@ -1203,8 +1203,8 @@ html[data-light] #kcCreateHub .kc-create-shell {
    tier: nokey | free | paid | relay | local                                   */
 const P = (id,name,base,tier,signup,note,o={}) => [id,{id,name,base,tier,signup,note,defaults:[],...o}];
 const PROVIDERS = Object.fromEntries([
-  // Keylyra's own model, on this phone (phone-model.js)
-  P("phone","Keylyra model (on this phone)",new URL("__phone/v1",location.href).href.replace(/\/$/,""),"local","","Keylyra's own model. Runs on this phone, works offline, sends nothing anywhere. Download it once in Local AI.",
+  // KC's own model, on this phone (phone-model.js)
+  P("phone","KC model (on this phone)",new URL("__phone/v1",location.href).href.replace(/\/$/,""),"local","","KC's own model. Runs on this phone, works offline, sends nothing anywhere. Download it once in Local AI.",
     {keyless:true, phone:true, defaults:["keychat"]}),
   // No key needed
   P("ovh","OVH AI Endpoints","https://oai.endpoints.kepler.ai.cloud.ovh.net/v1","nokey","https://endpoints.ai.cloud.ovh.net",
@@ -1465,7 +1465,7 @@ function candidatesRest(list){
   if(S.mode!=="priority") ready=ready.map((e,i)=>({e,s:S.speed==="instant"?(st(e.p,e.m).lat||2500)+i:score(e,i)})).sort((a,b)=>a.s-b.s).map(x=>x.e);
   cooling.sort((a,b)=>st(a.p,a.m).cool-st(b.p,b.m).cool);
   const out=[...ready,...cooling]; // resting models are tried last, never dropped
-  /* Keylyra's own model goes last as the offline fallback, or first when you choose "Used first". */
+  /* KC's own model goes last as the offline fallback, or first when you choose "Used first". */
   const ph=out.filter(e=>PROVIDERS[e.p]?.phone), rest=out.filter(e=>!PROVIDERS[e.p]?.phone);
   return window.kcPhone?.first() ? [...ph,...rest] : [...rest,...ph];
 }
@@ -1486,17 +1486,17 @@ const netWhy = e => /Failed to fetch|NetworkError|Load failed|fetch/i.test(e.mes
    2. A judge model reads every answer: what they agree on, where they disagree and who is right,
       what only one saw, what all missed. It then writes one final answer grounded in that.
    For code the judge takes the strongest candidate as the base and grafts in fixes from the others,
-   never two programs pasted together. Runs on whatever models Keylyra can reach, its own model included. */
+   never two programs pasted together. Runs on whatever models KC can reach, its own model included. */
 const DEEP_RE=/\b(compare|analy[sz]e|analysis|design|architect|debug|why does|why is|prove|strategy|plan for|trade-?offs?|best way|should i|evaluate|review|pros and cons|explain how|step by step|optimi[sz]e|root cause)\b/i;
 function deepWanted(q){ const m=S.deep||"auto"; q=String(q||"");
   if(/^\s*\/deep\b|\bthink (hard|deeply)\b|\bdeep think/i.test(q)) return true;
   if(m==="off") return false; if(m==="always") return q.trim().length>8;
   return q.length>320 || (q.length>60 && DEEP_RE.test(q)); }
-const JUDGE=`You are Keylyra's judge. Several models answered the user's last message independently; their answers are below, labelled.
+const JUDGE=`You are KC's judge. Several models answered the user's last message independently; their answers are below, labelled.
 First decide the kind of task.
 - If it asks for code, a script, a config or another artifact: pick the strongest candidate as the base, graft in specific fixes or edge cases another candidate got right, and check the seams (names, imports, types, units). Output ONE complete working version, then 2-4 lines on what you took from whom.
 - Otherwise: work out silently (1) where they agree (high confidence), (2) where they contradict and which side has the better evidence or reasoning, (3) useful points only one raised, (4) what they all missed. Then write the final answer.
-Rules: answer the user directly in Keylyra's normal voice; never mention "panelists", "candidates" or this process unless the user asks; never average two contradicting claims, choose and say why when it matters; drop anything wrong; if they all lack a fact, say what is missing instead of inventing it.`;
+Rules: answer the user directly in KC's normal voice; never mention "panelists", "candidates" or this process unless the user asks; never average two contradicting claims, choose and say why when it matters; drop anything wrong; if they all lack a fact, say what is missing instead of inventing it.`;
 async function deepAnswer(apiMsgs, opts, onToken, signal){
   const cl=candidates(opts), panel=[], seen=new Set();
   for(const e of cl){ if(seen.has(e.p)) continue; seen.add(e.p); panel.push(e); if(panel.length===3) break; }
@@ -1522,7 +1522,7 @@ async function routeChat(messages, opts, onToken, signal){
   const cl=candidates(opts), privateMode=S.platinum?.profile==="private", pinAllowed=opts.pin&&configured(opts.pin.p)&&(!privateMode||PROVIDERS[opts.pin.p]?.tier==="local"), list=pinAllowed?[opts.pin,...cl.filter(e=>!(e.p===opts.pin.p&&e.m===opts.pin.m))]:cl, trail=[], t0=performance.now();
   if(!list.length) throw Object.assign(new Error(S.platinum?.profile==="private" ? "Private profile needs an active local provider. Open Platinum Intelligence → Manage models." : opts.search ? "Search needs a free Groq key. Add one in Settings." :
     opts.vision ? "None of your active models can read photos. Switch on OVH's Qwen2.5-VL model, or add a free Google Gemini key." :
-    (window.KeyChatLocalOnly?.enabled ? "Local-only mode is on, so only Keylyra's own model can answer, and it isn't downloaded yet. Open Centres → AI Model Centre → Keylyra model to download it." : "No model is free to take this right now. The no-key models are shared by everyone, so they run out.")),{trail,fix:window.KeyChatLocalOnly?.enabled?undefined:"key"});
+    (window.KeyChatLocalOnly?.enabled ? "Local-only mode is on, so only KC's own model can answer, and it isn't downloaded yet. Open Centres → AI Model Centre → KC model to download it." : "No model is free to take this right now. The no-key models are shared by everyone, so they run out.")),{trail,fix:window.KeyChatLocalOnly?.enabled?undefined:"key"});
   S.pcool ||= {}; let pfail={}, tries=0; const sp=spd();
   for(let pass=0; pass<2 && !signal.aborted; pass++){
   if(pass===1){
@@ -1542,7 +1542,7 @@ async function routeChat(messages, opts, onToken, signal){
     signal.addEventListener("abort",onAbort); let to=setTimeout(()=>ctl.abort("timeout"),sp.timeout);
     let got="", model=e.m;
     try{
-      const headers=authHeaders(e.p); if(e.p==="openrouter") headers["X-Title"]="Keylyra";
+      const headers=authHeaders(e.p); if(e.p==="openrouter") headers["X-Title"]="KC";
       const resp=await fetch(endpoint(e.p,"/chat/completions"),{method:"POST",headers,body:JSON.stringify({model:e.m,messages,stream:true}),signal:ctl.signal});
       if(!resp.ok){
         const err=new Error(`${resp.status} ${await errText(resp)}`.trim()); err.status=resp.status;
@@ -1617,7 +1617,7 @@ async function routeChat(messages, opts, onToken, signal){
     if (!parts.length) msg = "No model answered. Open What was tried below to see what each one said.";
     else if (parts.length === 1 && wasBusy) msg = "Every free model I tried is busy, even after waiting. The no-key models are shared by everyone, so this happens most at peak times.";
     else msg = joinList(parts).replace(/^./, c => c.toUpperCase()) + ".";
-    if (list.every(e => PROVIDERS[e.p]?.phone)) throw Object.assign(new Error("Keylyra's own model didn't answer this time. Try again in a minute. If it keeps happening, close other apps to free memory, or turn off local-only mode so a cloud model can help."),{trail});
+    if (list.every(e => PROVIDERS[e.p]?.phone)) throw Object.assign(new Error("KC's own model didn't answer this time. Try again in a minute. If it keeps happening, close other apps to free memory, or turn off local-only mode so a cloud model can help."),{trail});
     throw Object.assign(new Error(msg),{trail,fix:"key"});
   }
 }
@@ -1686,7 +1686,7 @@ function msgHtml(m,i,last){
     return `<div class="msg user">${att?`<div class="atts">${att}</div>`:""}${m.content?`<div class="b">${esc(m.content)}</div>`:""}<div class="acts"><button data-copy="${i}" aria-label="Copy">${I.copy}</button><button data-edit="${i}" aria-label="Edit">${I.edit}</button></div></div>`;
   }
   let body;
-  if(m.error) body=`<div class="err">${esc(m.error)}</div>${m.fix==="key"&&window.kcPhone&&!kcPhone.ready?`<div class="fixit"><p>The free shared servers are busy or blocking requests right now. <b>Keylyra's own model</b> runs on this phone with no server and no key, so it always answers: a one-time ${(kcPhone.SIZES[kcPhone.size]||{}).mb||1426} MB download, then it works offline.</p><button class="btn" data-phoneget type="button">Use Keylyra's own model</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.fix==="key"&&window.kcPhone?.ready?`<div class="fixit"><p>Keylyra's own model is on this phone. Try again and it will answer if the free servers are still busy.</p><button class="btn" data-regen type="button">Try again</button></div>`:""}${m.fix==="key"&&!window.kcPhone?`<div class="fixit"><p>A free key of your own fixes this for good: it is yours alone, so nobody else can use it up. Keylyra never adds a charge on top of it &mdash; you pay the provider directly, or nothing at all on their free tier.</p><p class="fixit-h">Free, no card needed: <b>Groq</b>, <b>Google Gemini</b>, <b>Cerebras</b>.</p><button class="btn" data-settings type="button">Add a free key</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.trail&&m.trail.length?`<details class="trail" open><summary>What was tried</summary>${m.trail.map(t=>`<div>✗ ${esc(PROVIDERS[t.p]?.name||t.p)} · ${esc(t.m)} · ${esc(t.why||"")}</div>`).join("")}</details>`:""}`;
+  if(m.error) body=`<div class="err">${esc(m.error)}</div>${m.fix==="key"&&window.kcPhone&&!kcPhone.ready?`<div class="fixit"><p>The free shared servers are busy or blocking requests right now. <b>KC's own model</b> runs on this phone with no server and no key, so it always answers: a one-time ${(kcPhone.SIZES[kcPhone.size]||{}).mb||1426} MB download, then it works offline.</p><button class="btn" data-phoneget type="button">Use KC's own model</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.fix==="key"&&window.kcPhone?.ready?`<div class="fixit"><p>KC's own model is on this phone. Try again and it will answer if the free servers are still busy.</p><button class="btn" data-regen type="button">Try again</button></div>`:""}${m.fix==="key"&&!window.kcPhone?`<div class="fixit"><p>A free key of your own fixes this for good: it is yours alone, so nobody else can use it up. KC never adds a charge on top of it &mdash; you pay the provider directly, or nothing at all on their free tier.</p><p class="fixit-h">Free, no card needed: <b>Groq</b>, <b>Google Gemini</b>, <b>Cerebras</b>.</p><button class="btn" data-settings type="button">Add a free key</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.trail&&m.trail.length?`<details class="trail" open><summary>What was tried</summary>${m.trail.map(t=>`<div>✗ ${esc(PROVIDERS[t.p]?.name||t.p)} · ${esc(t.m)} · ${esc(t.why||"")}</div>`).join("")}</details>`:""}`;
   else if(m.image) body=`<img class="genimg" src="${m.image}" alt="${esc(m.prompt||"Generated image")}">${m.content?`<div class="b">${md(m.content)}</div>`:""}${metaHtml(m)}`;
   else if(m.file) body=`<div class="b">${md(m.content)}</div>${m.file.b64?`<button class="btn filedl" data-dl="${i}" type="button">Download ${esc(m.file.name)}</button>`:`<div class="muted">${esc(m.file.name)} was saved to your downloads.</div>`}${metaHtml(m)}`;
   else body=`<div class="b">${md(m.content)}</div>${metaHtml(m)}`;
@@ -1705,7 +1705,7 @@ function renderThread(){
     const keyed=Object.keys(PROVIDERS).filter(p=>PROVIDERS[p].tier!=="nokey"&&configured(p)).map(p=>PROVIDERS[p].name);
     thread.innerHTML=`<div class="empty"><div class="hello"><h1>What should we work on?</h1></div><div class="sugg">
       ${SUGG.map(([t,ic])=>`<button data-sug="${esc(t)}">${ic}${t}</button>`).join("")}
-      </div><div class="status-note">${keyed.length?`Using: ${esc(keyed.join(", "))} + free no-key models.`:(window.kcPhone?.ready?`Keylyra's own model is on this phone, so it answers even offline. Free shared models help when they are not busy.`:`Running on free shared models. For answers that never depend on them, get <a href="#" data-phoneget>Keylyra's own model</a> (one download, then offline).`)}</div></div>`;
+      </div><div class="status-note">${keyed.length?`Using: ${esc(keyed.join(", "))} + free no-key models.`:(window.kcPhone?.ready?`KC's own model is on this phone, so it answers even offline. Free shared models help when they are not busy.`:`Running on free shared models. For answers that never depend on them, get <a href="#" data-phoneget>KC's own model</a> (one download, then offline).`)}</div></div>`;
     return;
   }
   thread.innerHTML=`<div class="col">${c.msgs.map((m,i)=>msgHtml(m,i,i===c.msgs.length-1&&m.role==="assistant")).join("")}</div>`;
@@ -1713,7 +1713,7 @@ function renderThread(){
   thread.scrollTop=thread.scrollHeight;
 }
 function renderSpeedChip(){ const el=$("#speedChip"); if(el) el.firstChild.nodeValue=spd().label; }
-function renderMode(){ renderSpeedChip(); const base=S.platinum?.profile==="private"?"Private":S.mode==="fixed"&&S.fixed ? (S.fixed.p==="phone"?"Keylyra":S.fixed.m.split("/").pop()) : S.mode==="priority"?"Priority":"Auto"; $("#modeLabel").textContent = base; }
+function renderMode(){ renderSpeedChip(); const base=S.platinum?.profile==="private"?"Private":S.mode==="fixed"&&S.fixed ? (S.fixed.p==="phone"?"KC":S.fixed.m.split("/").pop()) : S.mode==="priority"?"Priority":"Auto"; $("#modeLabel").textContent = base; }
 function renderAll(){ renderList(); renderThread(); renderMode(); }
 
 /* ============ Sending ============ */
@@ -1742,7 +1742,7 @@ async function send(override){
   await answer(c, want);
 }
 /* Build a file in the browser and hand it back as a download. Models cannot emit
-   bytes, so the model writes the content and Keylyra makes the actual file. */
+   bytes, so the model writes the content and KC makes the actual file. */
 async function saveBlob(bytes, name, mime){
   const blob=new Blob([bytes],{type:mime});
   /* on an iPhone home-screen PWA a[download] often does nothing; share sheet works */
@@ -2003,7 +2003,7 @@ async function shareMsg(i){
   const m=curChat()?.msgs[i]; if(!m) return;
   try{
     if(m.image){ const blob=await (await fetch(m.image)).blob(); const file=new File([blob],"key-chat-image.jpg",{type:blob.type||"image/jpeg"});
-      if(navigator.canShare?.({files:[file]})){ await navigator.share({files:[file],title:"Image from Keylyra"}); return; } }
+      if(navigator.canShare?.({files:[file]})){ await navigator.share({files:[file],title:"Image from KC"}); return; } }
     const text=m.content||m.prompt||m.error||"";
     if(navigator.share){ await navigator.share({text}); return; }
     await navigator.clipboard.writeText(text); toast("Copied (sharing isn't available here)");
@@ -2155,7 +2155,7 @@ $("#attachBtn").onclick=()=>popMenu([
 $("#file").onchange=e=>{ addFiles([...e.target.files]); e.target.value=""; };
 function setToggle(which,on){
   if(which==="search"){ searchOn=on; if(on) setToggle("image",false); $("#searchBtn").classList.toggle("on",on); $("#searchBtn").setAttribute("aria-pressed",on); if(on&&!configured("groq")) toast("Search runs on Groq's free web-search model. Add a free Groq key in Settings."); }
-  else { imageOn=on; if(on) setToggle("search",false); $("#imageBtn").classList.toggle("on",on); $("#imageBtn").setAttribute("aria-pressed",on); input.placeholder=on?"Describe the image to create":"Message Keylyra"; }
+  else { imageOn=on; if(on) setToggle("search",false); $("#imageBtn").classList.toggle("on",on); $("#imageBtn").setAttribute("aria-pressed",on); input.placeholder=on?"Describe the image to create":"Message KC"; }
 }
 $("#searchBtn").onclick=()=>setToggle("search",!searchOn);
 $("#imageBtn").onclick=()=>setToggle("image",!imageOn);
@@ -2222,7 +2222,7 @@ $("#copyExport").onclick=async()=>{ const data=JSON.stringify({chats:S.chats,cha
 $("#importBtn").onclick=()=>{ const box=$("#importBox"); if(box.classList.contains("hidden")){ box.classList.remove("hidden"); box.focus(); return; }
   try{ const j=JSON.parse(box.value); if(!Array.isArray(j.chats)) throw 0; const have=new Set(S.chats.map(c=>c.id));
     S.chats=[...S.chats,...j.chats.filter(c=>!have.has(c.id))]; if(j.chain) S.chain=j.chain; if(j.system!=null) S.system=j.system; save(); box.value=""; box.classList.add("hidden"); renderAll(); renderSettings(); toast("Chats restored"); }
-  catch{ toast("That doesn't look like a Keylyra backup"); } };
+  catch{ toast("That doesn't look like a KC backup"); } };
 let wipeArmed=0; $("#wipe").onclick=()=>{ if(Date.now()-wipeArmed>4000){ wipeArmed=Date.now(); $("#wipe").textContent="Tap again to delete everything"; setTimeout(()=>$("#wipe").textContent="Delete everything",4000); return; }
   S=blank(); S.chain=defaultChain(); save(); renderSettings(); renderAll(); toast("Everything deleted"); $("#wipe").textContent="Delete everything"; };
 document.addEventListener("click",async e=>{
@@ -2404,7 +2404,7 @@ async function agentSend(){
   const ctl=new AbortController(); BUSY[a.id]=ctl; renderAgent(); let rejected=false, changed=false, checked=false;
   const maxSteps=goal?(S.goalSteps||30):8;
   try{
-    /* Code also draws on Keylyra's own library: the best-matching coding skill or rule rides along for this task */
+    /* Code also draws on KC's own library: the best-matching coding skill or rule rides along for this task */
     let codeLib=null; try{ await Promise.race([libPrime(a.msgs),new Promise(r=>setTimeout(r,2500))]); codeLib=libAuto; libAuto=null; }catch(_){}
     for(let step=0;step<maxSteps&&!ctl.signal.aborted;step++){
       while(a.queue&&a.queue.length) a.msgs.push({role:"user",content:"(Sent while you were working) "+a.queue.shift()});
@@ -2445,7 +2445,7 @@ async function deployGH(){
     o.textContent="Uploading files…"; const tree=[];
     for(const n of names){ const b=await gh(`/repos/${repo}/git/blobs`,{method:"POST",body:JSON.stringify({content:F[n],encoding:"utf-8"})},tok); tree.push({path:n,mode:"100644",type:"blob",sha:b.j.sha}); }
     const t=await gh(`/repos/${repo}/git/trees`,{method:"POST",body:JSON.stringify({base_tree:base,tree})},tok);
-    const c=await gh(`/repos/${repo}/git/commits`,{method:"POST",body:JSON.stringify({message:"Update from Keylyra agent",tree:t.j.sha,parents:[head]})},tok);
+    const c=await gh(`/repos/${repo}/git/commits`,{method:"POST",body:JSON.stringify({message:"Update from KC agent",tree:t.j.sha,parents:[head]})},tok);
     await gh(`/repos/${repo}/git/refs/heads/${br}`,{method:"PATCH",body:JSON.stringify({sha:c.j.sha})},tok);
     o.textContent="Turning on Pages…"; const pg=await gh(`/repos/${repo}/pages`,{method:"POST",soft:true,body:JSON.stringify({source:{branch:br,path:"/"}})},tok);
     const [ow,rn]=repo.split("/"), url=rn.toLowerCase()===`${ow.toLowerCase()}.github.io`?`https://${ow}.github.io/`:`https://${ow}.github.io/${rn}/`;
@@ -2562,7 +2562,7 @@ $("#tidyBtn").onclick=()=>{ const bad=e=>{ const s=st(e.p,e.m), n=s.ok+s.fail; r
   const say=(h,p)=>{ $("#lkTitle").textContent=h; $("#lkMsg").textContent=p||""; };
   const bad=m=>{ pw.value=pw2.value=""; form.classList.remove("bad"); void form.offsetWidth; form.classList.add("bad"); $("#lkMsg").textContent=m; pw.focus(); };
   function show(m){ mode=m; const L=get(); pw.value=pw2.value="";
-    say(m==="unlock"?"Enter your password":(L?"Choose a new password":"Create your password"), m==="unlock"?"":"At least 6 characters. Only you can open Keylyra on this device with it.");
+    say(m==="unlock"?"Enter your password":(L?"Choose a new password":"Create your password"), m==="unlock"?"":"At least 6 characters. Only you can open KC on this device with it.");
     pw2.style.display=m==="unlock"?"none":""; pw.autocomplete=m==="unlock"?"current-password":"new-password"; $("#lkGo").textContent=m==="unlock"?"Unlock":"Save password";
     $("#lkFace").style.display=m==="unlock"&&L?.cred?"":"none"; $("#lkForgot").style.display=m==="unlock"?"":"none"; $("#lkCancel").style.display=m!=="unlock"&&L?"":"none";
     ov.classList.add("show"); setTimeout(()=>pw.focus(),60); if(m==="unlock"&&L?.cred) face(); }
@@ -2583,7 +2583,7 @@ $("#tidyBtn").onclick=()=>{ const bad=e=>{ const s=st(e.p,e.m), n=s.ok+s.fail; r
   async function newCode(){ const L=get(); if(!L) return; const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r=crypto.getRandomValues(new Uint8Array(16)); let c=""; for(const x of r) c+=A[x%32];
     const salt=crypto.getRandomValues(new Uint8Array(16)); L.rs=b64(salt); L.rh=await hash(c,salt); put(L); $("#rcCode").textContent=c.match(/.{4}/g).join("-"); rcMode("show"); }
   let rcFails=0, rcUntil=0;
-  $("#rcOk").onclick=async()=>{ if(rc.dataset.m==="show"){ $("#rcCode").textContent=""; rc.classList.remove("show"); toast("Keylyra is locked with your password"); renderLock(); return; }
+  $("#rcOk").onclick=async()=>{ if(rc.dataset.m==="show"){ $("#rcCode").textContent=""; rc.classList.remove("show"); toast("KC is locked with your password"); renderLock(); return; }
     const L=get(); if(Date.now()<rcUntil){ $("#rcMsg").textContent=`Too many tries. Wait ${Math.ceil((rcUntil-Date.now())/1000)}s.`; return; }
     if(L?.rh&&await hash(norm($("#rcIn").value),ub(L.rs))===L.rh){ rcFails=0; $("#rcIn").value=""; rc.classList.remove("show"); put({...get(),hash:"",salt:get().salt}); show("set"); }
     else { if(++rcFails>=5){ rcFails=0; rcUntil=Date.now()+60000; } $("#rcMsg").textContent="That code isn't right. Check it and try again."; } };
@@ -2629,10 +2629,10 @@ $("#tidyBtn").onclick=()=>{ const bad=e=>{ const s=st(e.p,e.m), n=s.ok+s.fail; r
     save(); btn.disabled=false; renderRouting(); $("#uncOut").textContent=lines.join("\n")+`\n${n} of ${UNC.length} are on, at the top of your chain.`+(n?" Pick \"One model\" and tap one to always use it.":""); }; })();
 
 /* ---- Karan Chief mode + memory. The package and memories stay on this device. ---- */
-/* Keylyra's own tools. Every model is told what Keylyra can do and runs a tool with one action line,
-   so no model answers "I can't" for something Keylyra itself does. */
+/* KC's own tools. Every model is told what KC can do and runs a tool with one action line,
+   so no model answers "I can't" for something KC itself does. */
 const SHARPEN="HOW TO WORK: Before answering, work out silently what the person actually wants (the goal), what you already know from this chat (context), what to leave alone (scope) and what a finished answer looks like (done). Then give that finished answer. Do only what was asked, completely. If one missing fact truly blocks you, ask one short question; otherwise make a sensible assumption and say it in one line. Never invent facts, figures or sources.";
-const TOOL_RULE="KEY CHAT TOOLS: You are running inside Keylyra, which has its own tools. Never say you cannot edit photos, make images or make files: Keylyra can. To use a tool, write one short sentence and then, on its own line, exactly [[do: TOOL | details]]. The app runs it and shows the result. Tools:\n- photo: edit the user's most recent photo on this phone. Details say what to do with the background: 'remove', 'white' (or any colour), 'blur', or a scene such as 'beach at sunset'. It changes backgrounds only; it cannot change faces, bodies or clothes.\n- image: create a new picture. Details = a full description.\n- pdf, docx, xlsx, csv, zip: make that file. Details = what it should contain.\nUse a tool only when the user wants that result. If the user's wish is unclear, ask one short question instead. For code, write the code in your reply; for a whole project, tell the user to open Code.";
+const TOOL_RULE="KEY CHAT TOOLS: You are running inside KC, which has its own tools. Never say you cannot edit photos, make images or make files: KC can. To use a tool, write one short sentence and then, on its own line, exactly [[do: TOOL | details]]. The app runs it and shows the result. Tools:\n- photo: edit the user's most recent photo on this phone. Details say what to do with the background: 'remove', 'white' (or any colour), 'blur', or a scene such as 'beach at sunset'. It changes backgrounds only; it cannot change faces, bodies or clothes.\n- image: create a new picture. Details = a full description.\n- pdf, docx, xlsx, csv, zip: make that file. Details = what it should contain.\nUse a tool only when the user wants that result. If the user's wish is unclear, ask one short question instead. For code, write the code in your reply; for a whole project, tell the user to open Code.";
 const ACT_RE=/\[\[do:\s*([a-z]+)\s*\|\s*([^\]]*)\]\]/i;
 const actStrip=t=>(t||"").replace(/\n?\[\[do:[^\]]*\]\]/gi,"").replace(/\n?\[\[do:?[^\]]*$/i,"");
 const MEM_RULE="MEMORY: When the user states a lasting fact about themselves, their people, projects or preferences, end your reply with one line per fact in exactly this form: [[remember: the fact]]. Never use it for passing details. The app saves these lines and hides them.";
@@ -2661,8 +2661,8 @@ function pickSkills(list,msgs){ const last=[...msgs].reverse().find(m=>m.role===
     .filter(x=>x.s>=1).sort((a,b)=>b.s-a.s).slice(0,2).map(x=>x.p);
   return always.concat(scored); }
 
-/* Keylyra's own skill library (skills/lib, copied from openly licensed lists): when a message clearly
-   matches one library skill, that skill's text is fetched from Keylyra's own site and sent with the
+/* KC's own skill library (skills/lib, copied from openly licensed lists): when a message clearly
+   matches one library skill, that skill's text is fetched from KC's own site and sent with the
    message, so users get it without installing anything. */
 const LIB_STOP=new Set([...SK_STOP,..."write create build new add file files code project best practice practices guide agent skill rules cursorrules prompt expert".split(" ")]);
 const libWords=t=>(String(t).toLowerCase().match(/[a-z0-9][a-z0-9+#.]{1,}/g)||[]).map(w=>w.replace(/\.$/,"")).filter(w=>w.length>1&&!LIB_STOP.has(w)).map(skStem);
@@ -2704,7 +2704,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
     return out; }
   function render(){ const P=plugs(), on=P.filter(p=>p.on);
     $("#plugList").innerHTML=P.map(p=>`<li><span>${esc(p.name)} <small style="color:var(--muted)">· ${Object.keys(p.files).length} files</small></span><span style="display:flex;gap:6px;flex:none">${p.on?`<button class="btn ghost" data-plal="${esc(p.id)}" style="padding:6px 10px;width:auto;margin:0" title="Auto: used only when the message fits. Always: sent with every message">${p.always?"Always":"Auto"}</button>`:""}<button class="btn ghost" data-plon="${esc(p.id)}" style="padding:6px 10px;width:auto;margin:0">${p.on?"Switch off":"Switch on"}</button><button data-pldel="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">✕</button></span></li>`).join("")||`<li style="color:var(--muted)">Your imported skills will appear here.</li>`;
-    $("#routeBtn").firstChild.textContent=on.length?`${on[0].name} `:"Keylyra "; }
+    $("#routeBtn").firstChild.textContent=on.length?`${on[0].name} `:"KC "; }
   $("#chImport").onclick=()=>$("#chFile").click();
   $("#chFile").onchange=async()=>{ const f=$("#chFile").files[0]; $("#chFile").value=""; if(!f) return;
     try{ const files=await unzip(await f.arrayBuffer()), skills=Object.keys(files).filter(k=>/(^|\/)SKILL\.md$/.test(k)); if(!skills.length) throw new Error("no SKILL.md inside");
@@ -2733,7 +2733,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
 
 <script>
 /* ===== v25 settings navigation and header model button ===== */
-(function(){ const KC_V="52", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
+(function(){ const KC_V="53", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
   const back={background:"general"};
   function go(p){ sh.dataset.page=p; sh.querySelectorAll(".spage").forEach(x=>x.classList.toggle("on",x.dataset.page===p)); $("#setTitle").textContent=T[p]||"Settings"; sh.querySelector(".bd").scrollTop=0; if(p==="home") sums(); }
   window.kcSettingsGo=go;
@@ -2745,7 +2745,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
     const ready=Object.keys(PROVIDERS).filter(configured).length; $("#sumProv").textContent=ready+" ready";
     const tz=getComputedStyle(document.documentElement).getPropertyValue("--tz").trim()||"1"; $("#sumTs").textContent=Math.round(parseFloat(tz)*100)+"%";
     const bgb=document.querySelector("#bgList button.on span"); $("#sumBg").textContent=bgb?bgb.textContent:"";
-    $("#kcVer").textContent="Keylyra v"+KC_V;
+    $("#kcVer").textContent="KC v"+KC_V;
   }catch(e){} }
   sh.querySelector(".bd").addEventListener("click",e=>{ const r=e.target.closest("[data-go]"); if(!r) return; const p=r.dataset.go;
     if(p==="codex"){ sh.classList.remove("show"); if(typeof openAgent==="function") openAgent(); return; } go(p); });
@@ -2920,7 +2920,7 @@ var homeGoal=false;
   // model per chat
   function modelMenu(){ const a=A(), L=S.chain.filter(e=>e.on&&configured(e.p)&&!NONCHAT.test(e.m)).slice(0,40);
     L.sort((x,y)=>CODE_RE.test(y.m)-CODE_RE.test(x.m));
-    popMenu([{label:"Automatic",sub:"Keylyra picks the best working model",on:!a.model,fn:()=>{ a.model=null; save(); renderAgent(); }},
+    popMenu([{label:"Automatic",sub:"KC picks the best working model",on:!a.model,fn:()=>{ a.model=null; save(); renderAgent(); }},
       ...L.map(e=>({label:short(e.m),sub:PROVIDERS[e.p].name+(CODE_RE.test(e.m)?" · good for coding":""),on:!!a.model&&a.model.p===e.p&&a.model.m===e.m,fn:()=>{ a.model={p:e.p,m:e.m}; save(); renderAgent(); toast("This chat now uses "+short(e.m)); }}))]); }
   $("#aCSub").onclick=modelMenu;
   // + menus with goal mode and model
@@ -2981,7 +2981,7 @@ var homeGoal=false;
    try{
      if(f.size>50000000)throw Error("File exceeds 50 MB");
      const data=JSON.parse(await f.text());
-     if(data.format!=="key-chat-transfer"||data.version!==1||!Array.isArray(data.chats))throw Error("Not a Keylyra transfer file");
+     if(data.format!=="key-chat-transfer"||data.version!==1||!Array.isArray(data.chats))throw Error("Not a KC transfer file");
      if(!data.chats.every(c=>c && typeof c.id==="string" && typeof c.title==="string" && Array.isArray(c.msgs)))throw Error("Invalid chat data");
      const known=new Set(S.chats.map(c=>c.id));const incoming=data.chats.filter(c=>{if(known.has(c.id))return false;known.add(c.id);return true;});
      S.chats.push(...incoming);save();renderAll();toast("Imported "+incoming.length+" chats; existing chats kept");

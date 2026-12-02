@@ -21,7 +21,7 @@
 
  class LocalOnlyBlocked extends Error{
   constructor(host){
-   super("Local-only mode is on, so Keylyra did not contact "+host+". Turn it off in Centres to use a cloud provider.");
+   super("Local-only mode is on, so KC did not contact "+host+". Turn it off in Centres to use a cloud provider.");
    this.name="LocalOnlyBlocked";
    this.host=host;
   }
@@ -36,7 +36,7 @@
  if(realFetch){
   window.fetch=function(input,init){
    const u=typeof input==="string"?input:(input&&input.url)||"";
-   /* one narrow exception: the one-time download of Keylyra's own model weights, only while the user's Download is running */
+   /* one narrow exception: the one-time download of KC's own model weights, only while the user's Download is running */
    const modelGet=window.__kcModelDownload&&/^https:\/\/(huggingface\.co\/mlc-ai\/[\w.-]+-MLC\/resolve\/main\/|github\.com\/karansandhu700-chairman\/key-chat\/releases\/download\/model-[\w.-]+-MLC\/)/.test(u);
    if(on&&!sameOrigin(u)&&!modelGet){note(u);return Promise.reject(new LocalOnlyBlocked(hostOf(u)))}
    return realFetch(input,init);

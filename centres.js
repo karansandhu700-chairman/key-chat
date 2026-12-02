@@ -34,9 +34,9 @@
  /* status: "ready" (works now) | "partial" (works, with a stated limit) | "blocked" (not built, with the reason) */
  const CENTRES=[
   {n:"01",name:"AI Model Centre",status:"ready",
-   what:"Keylyra's own model runs on this phone: download it once and it answers offline, with no provider and nothing sent anywhere. Cloud providers stay available: 54 of them, with failover.",
+   what:"KC's own model runs on this phone: download it once and it answers offline, with no provider and nothing sent anywhere. Cloud providers stay available: 54 of them, with failover.",
    note:"Three sizes, all Apache-2.0: Light (Qwen3.5 0.8B), Coder (MiniCPM5 2B, the strongest small coder) and Max (Qwen3.5 4B, may be too big for iPhone Safari). Turn on local-only mode to use nothing else.",
-   action:"Keylyra model",run:async()=>{closeSidebar();const api=await waitFor(()=>window.KeyChatLocalAI?.open);if(!api)return false;return api()},
+   action:"KC model",run:async()=>{closeSidebar();const api=await waitFor(()=>window.KeyChatLocalAI?.open);if(!api)return false;return api()},
    extra:{label:"Cloud providers",run:()=>openSettings("providers")}},
 
   {n:"02",name:"Agent Centre",status:"blocked",
@@ -46,7 +46,7 @@
 
   {n:"03",name:"Skills & Resources Centre",status:"ready",
    what:"567 skills and tools \u2014 the public skills.sh listing plus curated entries from FMHY and project repositories.",
-   note:"The whole catalogue ships inside the app, so searching it sends nothing anywhere. With 3 or more imported skills on, Keylyra picks up to 2 that fit each message, on this phone, plus any you set to Always. Saving stores a bookmark in this browser. It never downloads or runs third-party code.",
+   note:"The whole catalogue ships inside the app, so searching it sends nothing anywhere. With 3 or more imported skills on, KC picks up to 2 that fit each message, on this phone, plus any you set to Always. Saving stores a bookmark in this browser. It never downloads or runs third-party code.",
    action:"Open",run:()=>clickNav("kcSkillsNav")},
 
   {n:"04",name:"Developer Studio",status:"partial",
@@ -107,7 +107,7 @@
  header.append(heading,close);
 
  const body=make("div","bd");
- const intro=make("p","hint","Every part of Keylyra, and the honest state of each. Where something is not built, the reason is stated instead of a release date.");
+ const intro=make("p","hint","Every part of KC, and the honest state of each. Where something is not built, the reason is stated instead of a release date.");
  const summary=make("p","hint kc-centres-summary","");
  const list=make("div","kc-centres-list");
 
@@ -156,7 +156,7 @@
     go.disabled=true;
     try{
      const ok=await c.run();
-     if(ok===false){note.textContent="That part of the app is not available from this view. Open Keylyra's main screen and try again.";return}
+     if(ok===false){note.textContent="That part of the app is not available from this view. Open KC's main screen and try again.";return}
      sheet.classList.remove("show");
     }finally{go.disabled=false}
    });

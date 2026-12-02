@@ -1,11 +1,11 @@
-# Keylyra
+# KC
 
 **Your own API keys. No markup. Nothing stops working because you ran out of credits.**
 
-Keylyra is a web app that runs AI models from your phone's browser. There is
+KC is a web app that runs AI models from your phone's browser. There is
 nothing to install and no account to create: open the page, add a key from a
 provider you choose, and it works. Your key stays in your browser and talks to
-the provider directly. Keylyra never sits in the middle and never adds a charge
+the provider directly. KC never sits in the middle and never adds a charge
 on top.
 
 Live at <https://karansandhu700-chairman.github.io/key-chat/> — on iPhone, open
@@ -17,7 +17,7 @@ Every competitor in this space sells credits. You buy a bundle, the AI makes a
 mistake, and you pay again to have it fixed. The complaint is the same
 everywhere, and it is structural: their revenue is your token spend.
 
-Keylyra cannot have that problem, because it never resells tokens. You pay the
+KC cannot have that problem, because it never resells tokens. You pay the
 provider directly, at their price, or nothing at all on a free tier.
 
 There is a second reason, and it comes from Anthropic's own documentation.
@@ -34,11 +34,11 @@ And [the Agent SDK quickstart](https://code.claude.com/docs/en/agent-sdk/quickst
 
 Read together: if you hold an API key, the official mobile route is closed to
 you — and bring-your-own-key is the only model a third-party app is permitted to
-use. Keylyra is built for exactly that gap.
+use. KC is built for exactly that gap.
 
 ## What it does
 
-Type what you want. Keylyra works out which tool to use.
+Type what you want. KC works out which tool to use.
 
 | You type | What happens |
 | --- | --- |

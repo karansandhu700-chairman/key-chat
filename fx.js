@@ -1,4 +1,4 @@
-/* Keylyra animated backgrounds (loaded only when one is chosen).
+/* KC animated backgrounds (loaded only when one is chosen).
    Shaders adapted from React Bits (reactbits.dev, David Haz), licence "MIT + Commons Clause":
    used here inside the app only; not redistributed as a component library.
    Everything runs on the phone's GPU. Nothing is sent anywhere. */
