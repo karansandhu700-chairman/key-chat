@@ -174,3 +174,4 @@ html[data-bg="platinum"] #lock .pad button{background:#fff;color:#16171a;border:
 }
 .kc-resource-install{min-height:38px;padding:7px 11px;border:1px solid var(--line);border-radius:10px;font-size:12px;background:var(--accent);color:var(--bg);font-weight:620}
 .kc-resource-install.on{background:var(--raise2);color:var(--text)}
+#kcResourceCentre .seg{flex:none;min-height:48px;overflow-x:auto;overflow-y:hidden}

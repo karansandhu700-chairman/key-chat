@@ -132,7 +132,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
  const card=make("div","card kc-resource-card"),header=make("div","hd"),heading=make("h2","", "Skills & Resources");
  heading.id="kcResourceTitle";const close=button("×","iconbtn",()=>sheet.classList.remove("show"));close.setAttribute("aria-label","Close Skills & Resources");
  header.append(heading,close);
- const body=make("div","bd"),intro=make("p","hint","Curated references plus the public skills.sh listing, all held inside this app. Install counts and trends are popularity, not safety \u2014 and \u201cno audit result\u201d means nobody has checked, not that it is clean. Saving stores a local bookmark only; it does not install or execute third-party code.");
+ const body=make("div","bd"),intro=make("p","hint","Every skill, tool and link Key Chat holds: its own skill library, the skills.sh listing and the lists you chose. Add to Key Chat puts a skill\u2019s instructions into your chats (text only, nothing is run), and the licence is shown first. Install counts are popularity, not safety; \u201cno audit result\u201d means nobody has checked.");
  const search=make("input","field");search.type="search";search.placeholder="Search skills, tools and resources";search.setAttribute("aria-label","Search skills and resources");
  const controls=make("div","kc-resource-controls"),category=make("select","field");category.setAttribute("aria-label","Filter by category");
  const order=make("select","field");order.setAttribute("aria-label","Order results");

@@ -61,7 +61,7 @@ const assert = require("node:assert/strict");
   await page.evaluate(()=>document.getElementById("kcSkillsNav").click()); // opened from Settings now
   await page.waitForFunction(()=>document.querySelectorAll("#kcResourceCentre .kc-resource-item").length>=20,{timeout:10000});
   assert.ok(await page.getByRole("heading",{name:"Skills & Resources"}).isVisible());
-  assert.ok(await page.getByText("Saving stores a local bookmark only",{exact:false}).isVisible());
+  assert.ok(await page.getByText("Add to Key Chat puts a skill",{exact:false}).isVisible());
   await page.locator("#kcResourceCentre input[type=search]").fill("llama.cpp");
   assert.equal(await page.locator("#kcResourceCentre .kc-resource-item").count(),1);
   await page.locator("#kcResourceCentre input[type=search]").fill("");
