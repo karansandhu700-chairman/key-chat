@@ -61,7 +61,7 @@ const assert = require("node:assert/strict");
   await page.evaluate(()=>document.getElementById("kcSkillsNav").click()); // opened from Settings now
   await page.waitForFunction(()=>document.querySelectorAll("#kcResourceCentre .kc-resource-item").length>=20,{timeout:10000});
   assert.ok(await page.getByRole("heading",{name:"Skills & Resources"}).isVisible());
-  assert.ok(await page.getByText("Add to Key AI puts a skill",{exact:false}).isVisible());
+  assert.ok(await page.getByText("Add to Keylyra puts a skill",{exact:false}).isVisible());
   await page.locator("#kcResourceCentre input[type=search]").fill("llama.cpp");
   assert.equal(await page.locator("#kcResourceCentre .kc-resource-item").count(),1);
   await page.locator("#kcResourceCentre input[type=search]").fill("");
@@ -75,7 +75,7 @@ const assert = require("node:assert/strict");
   assert.equal(policy.defaults.autoExecute,false);
   assert.equal(policy.approval.requiredBeforeExecution,true);
   // The whole public listing ships with the app. Opening it must not call
-  // skills.sh, GitHub or anything else: nothing leaves Key AI.
+  // skills.sh, GitHub or anything else: nothing leaves Keylyra.
   const offsite=[];
   const watch=r=>{const u=r.url();if(!/^http:\/\/127\.0\.0\.1:8765\//.test(u)&&!/^data:|^blob:/.test(u))offsite.push(u)};
   page.on("request",watch);
@@ -102,7 +102,7 @@ const assert = require("node:assert/strict");
             audited:d.items.filter(x=>x.audit&&x.audit!=="unknown").length,
             unknownAudit:d.items.filter(x=>x.audit==="unknown").length};});
   assert.ok(quality.described>=140,"too few real descriptions: "+quality.described);
-  // The ten skills picked for Key AI's own gaps must be present, each with the
+  // The ten skills picked for Keylyra's own gaps must be present, each with the
   // author's description. A per-repo de-duplication bug once dropped six of them.
   const mustHave=["sh-mattpocock-skills-diagnosing-bugs","sh-mattpocock-skills-codebase-design",
    "sh-mattpocock-skills-tdd","sh-anthropics-skills-webapp-testing","sh-microsoft-playwright-cli-playwright-cli",
@@ -139,7 +139,7 @@ const assert = require("node:assert/strict");
   await page.getByRole("button",{name:"All",exact:true}).click();
 
   // FMHY link directory: only the allowed sections, and nothing piracy-adjacent.
-  // A listing Key AI puts its name to must not point at that material.
+  // A listing Keylyra puts its name to must not point at that material.
   {
     const d=await page.evaluate(async()=>{const r=await fetch("skills/directory.json");return r.ok?await r.json():null});
     assert.ok(d&&Array.isArray(d.items)&&d.items.length>500,"link directory missing or too small");
@@ -245,7 +245,7 @@ const assert = require("node:assert/strict");
   }
 
   // Principle: own intelligence. The probe must measure, never assume, and must
-  // not claim Key AI has a model when it does not.
+  // not claim Keylyra has a model when it does not.
   {
     const r=await page.evaluate(async()=>await window.KeyChatLocalAI.probe());
     const names=r.checks.map(c=>c.name);
@@ -260,11 +260,11 @@ const assert = require("node:assert/strict");
     // A verdict of yes is only allowed when WebGPU actually passed.
     const gpu=r.checks.find(c=>c.name==="WebGPU");
     if(r.verdict.state!=="no") assert.equal(gpu.state,"pass","verdict better than 'no' without WebGPU");
-    // Key AI's own model must not claim to be on the phone before it has been downloaded.
+    // Keylyra's own model must not claim to be on the phone before it has been downloaded.
     const ph=await page.evaluate(()=>({has:!!window.kcPhone,ready:!!window.kcPhone?.ready,text:window.kcPhone?window.kcPhone.section().textContent:""}));
-    assert.ok(ph.has,"Key AI model module did not load");
-    assert.ok(!ph.ready,"Key AI model claims to be downloaded on a fresh phone");
-    assert.ok(/Not downloaded/.test(ph.text),"Key AI model section does not say it is not downloaded");
+    assert.ok(ph.has,"Keylyra model module did not load");
+    assert.ok(!ph.ready,"Keylyra model claims to be downloaded on a fresh phone");
+    assert.ok(/Not downloaded/.test(ph.text),"Keylyra model section does not say it is not downloaded");
     // The screen must open and must not claim a model exists.
     await page.evaluate(()=>document.getElementById("kcCentresNav")?.click()).catch(()=>{});
   }

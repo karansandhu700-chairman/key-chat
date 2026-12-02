@@ -1,4 +1,4 @@
-/* Key AI encrypted credential vault — AES-256-GCM, PBKDF2-SHA-256. */
+/* Keylyra encrypted credential vault — AES-256-GCM, PBKDF2-SHA-256. */
 (()=>{"use strict";
 const DB="keychat", STORE="kv", RECORD="credential-vault-v1", ITERATIONS=310000;
 let db=null,key=null,blocked=false,bundle={app:{},premium:{}};

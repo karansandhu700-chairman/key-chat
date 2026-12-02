@@ -1,4 +1,4 @@
-/* Local-first Key AI polish; presentation only. */
+/* Local-first Keylyra polish; presentation only. */
 :root{--kc-radius:14px;--kc-border:var(--line,#343941);--kc-panel:var(--raise2,var(--panel,#202329));--kc-muted:var(--muted,#a1a7b0)}
 .task,.astep,.adiff{border-radius:var(--kc-radius)!important}.task{min-height:48px}.astep summary{min-height:44px;padding:10px 12px!important}.astep summary b{font-weight:600!important}.astep pre{max-height:280px}.adiff pre{max-height:320px;font-size:12px;overflow-x:auto;-webkit-overflow-scrolling:touch}.adiff pre span{min-height:20px;align-content:center}
 /* Privacy state is deliberately a quiet, non-interactive indicator. */

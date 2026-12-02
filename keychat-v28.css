@@ -1,4 +1,4 @@
-/* Key AI v28 — platinum design layer. Load last in <head>. */
+/* Keylyra v28 — platinum design layer. Load last in <head>. */
 html:not([data-light]){
   --bg:#101112;--bg2:#151617;--panel:#1b1d1e;--raise:#1b1d1e;--raise2:#242627;
   --bubble:#292b2d;--text:#f1f1f0;--muted:#a9adaf;--line:#333638;--hover:#292b2c;

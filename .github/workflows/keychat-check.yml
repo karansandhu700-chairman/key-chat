@@ -1,4 +1,4 @@
-name: Key AI browser checks
+name: Keylyra browser checks
 on:
   push:
     branches: [complete-continuity-tools, premium-file-studio, main]

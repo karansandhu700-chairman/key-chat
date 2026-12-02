@@ -1,7 +1,7 @@
 {
-  "name": "Key AI",
-  "short_name": "Key AI",
-  "description": "Key AI — personal multi-model AI workspace.",
+  "name": "Keylyra",
+  "short_name": "Keylyra",
+  "description": "Keylyra — personal multi-model AI workspace.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,6 +1,6 @@
 /* KEY CHAT photo edit: change or remove the background of a photo of people.
    Runs on this device. The cut-out model (MediaPipe selfie segmentation, Apache-2.0)
-   and its runtime are served from Key AI's own site, so the photo never leaves the phone.
+   and its runtime are served from Keylyra's own site, so the photo never leaves the phone.
    Only "change background to <a scene>" asks the image model to paint the new scene,
    and then only the scene description is sent, never the photo. */
 (()=>{
