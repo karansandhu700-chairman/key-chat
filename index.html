@@ -1797,14 +1797,28 @@ async function makeFile(kind, userText, c, signal, onStage){
     : (ASKS[kind] || ASKS.pdf));
   const STAGE = {pdf:"Writing the document…", docx:"Writing the document…", xlsx:"Working out the rows…", csv:"Working out the rows…", zip:"Writing the files…"};
   const BUILD = {pdf:"Building the PDF…", docx:"Building the document…", xlsx:"Building the spreadsheet…", csv:"Building the CSV…", zip:"Building the zip…"};
-  const msgs = toApi(c.msgs.slice(0,-1)).concat([{role:"user",content:ask}]);
+  const CV = /\b(?:cv|resume|résumé|curriculum vitae|biodata)\b/i.test(userText||"") && !/cover letter/i.test(userText||"");
+  const ask2 = CV ? `Rewrite the CV in this conversation (from the attached photo or file, or the details given) as a polished, modern, one-to-two page CV.
+Keep every real fact exactly: names, contact details, employers, job titles, dates, places, numbers. Never invent a job, date, degree, skill or result; if something is missing, leave it out.
+Use markdown: # Full name, then the job title and contact on the next lines, then ## Profile (3 lines), ## Experience (each role: **Title, Company** · dates, then 2-4 bullets starting with a strong verb and the result), ## Skills, ## Education, ## Languages, and any other section the original had.
+Write the CV itself and nothing else: no preamble, no notes.${userText&&!/^\s*(?:redesign|upgrade|improve|make|update)\s+(?:my\s+)?(?:cv|resume)\s*$/i.test(userText)?"\nAlso follow this request: "+userText:""}` : ask;
   onStage(STAGE[kind] || STAGE.pdf);
   const vision = c.msgs.some(m=>(m.att||[]).some(a=>a.kind==="img"&&a.data));
-  const r = await routeChat(msgs, {vision, search:false}, ()=>{}, signal);
+  let r;
+  try{ r = await routeChat(toApi(c.msgs.slice(0,-1)).concat([{role:"user",content:ask2}]), {vision, search:false}, ()=>{}, signal); }
+  catch(e){ /* no photo model free: read the photo on this phone, then any model (KC's own included) writes it */
+    if(!vision || e.stopped || signal?.aborted) throw e;
+    onStage("Reading your photo on this phone…");
+    const ocr = await photoText(c.msgs.slice(0,-1), signal);
+    if(!ocr.trim()) throw e;
+    onStage(STAGE[kind] || STAGE.pdf);
+    r = await routeChat(toApi(c.msgs.slice(0,-1), ocr).concat([{role:"user",content:ask2}]), {vision:false, search:false}, ()=>{}, signal);
+    r.meta = {...r.meta, ocr:true};
+  }
   const text = (r.text||"").trim();
   if(!text) throw new Error("The model returned nothing to put in the file.");
   onStage(BUILD[kind] || BUILD.pdf);
-  const safe = ((fromChat ? "chat" : topic) || "document").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase().slice(0,50) || "document";
+  const safe = ((CV ? ((/^#\s+(.+)$/m.exec(text)||[])[1]||"my")+" cv" : fromChat ? "chat" : topic) || "document").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase().slice(0,50) || "document";
   let bytes, name, mime;
   const today = new Date().toISOString().slice(0,10);
   const titleOf = () => (/^#\s+(.+)$/m.exec(text)||[])[1] || (topic||"").slice(0,80) || "Document";
@@ -2764,7 +2778,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
 
 <script>
 /* ===== v25 settings navigation and header model button ===== */
-(function(){ const KC_V="55", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
+(function(){ const KC_V="56", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
   const back={background:"general"};
   function go(p){ sh.dataset.page=p; sh.querySelectorAll(".spage").forEach(x=>x.classList.toggle("on",x.dataset.page===p)); $("#setTitle").textContent=T[p]||"Settings"; sh.querySelector(".bd").scrollTop=0; if(p==="home") sums(); }
   window.kcSettingsGo=go;

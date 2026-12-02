@@ -305,6 +305,11 @@
     if (REF.test(low) && USES_EXISTING.test(low) && !objectOf(low, "(?:pdf|xlsx|csv|docx)"))
       return { tool: "chat" };
 
+    // A CV, résumé or cover letter is a document even when the verb is "redesign" or "upgrade".
+    if (/\b(?:cv|resume|résumé|curriculum vitae|cover letter|biodata)\b/.test(low) &&
+        /\b(?:make|create|build|write|redesign|design|upgrade|improve|update|rewrite|redo|fix|polish|format|prepare|generate|draft|modernize|modernise|refresh)\b/.test(low) &&
+        !objectOf(low, "(?:\\.?xlsx|excel|spread ?sheet|workbook|\\.?csv)"))
+      return { tool: /\bpdf\b/.test(low) ? "pdf" : "docx", prompt: t, doc: "cv" };
     if (objectOf(low, "(?:\\.?xlsx|excel|spread ?sheet|workbook)")) return { tool: "xlsx", prompt: t };
     if (objectOf(low, "(?:\\.?csv)")) return { tool: "csv", prompt: t };
     if (objectOf(low, "(?:\\.?docx|word\\s+(?:document|doc|file))")) return { tool: "docx", prompt: t };
