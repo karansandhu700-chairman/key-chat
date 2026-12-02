@@ -17,7 +17,12 @@ const SIZES={
  "Light":{label:"0.8B",mb:447,mem:1.6,hf:"Qwen3.5-0.8B-q4f16_1-MLC",by:"Qwen3.5 0.8B by the Qwen team",note:"Fastest and lightest. Quick questions and short answers."},
  "Coder":{label:"2B",mb:1426,mem:1.6,hf:"MiniCPM5-2B-q4f16_1-MLC",by:"MiniCPM5 2B by OpenBMB",note:"Recommended. The strongest coder that fits a phone: its makers report it beats Qwen3.5-4B at coding with less than half the memory."},
  "Max":{label:"4B",mb:2390,mem:3.9,hf:"Qwen3.5-4B-q4f16_1-MLC",by:"Qwen3.5 4B by the Qwen team",note:"Strongest all-rounder and better at multi-step tasks. Needs about 3.9 GB of memory, above what iPhone Safari is reported to allow a page (about 1.5–1.9 GB), so it may close on iPhone. Try it on Android or iPad."}};
-const sizeOf=()=>{try{const v=localStorage.getItem(PICK);return SIZES[v]?v:"Coder"}catch(_){return "Coder"}};
+/* iPhone Safari gives a web page far less memory than the phone has (about 1.5–1.9 GB, WebKit bugs 268816/324370)
+   and reloads the page mid-answer when a model is too big (reported for a 1B model on iPhone 11 Pro, Safari 26.5).
+   So iPhones and iPads start on Light with a shorter memory window, and step down by themselves after a crash. */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const DEF=IOS?"Light":"Coder", DOWN={Max:"Coder",Coder:"Light"};
+const sizeOf=()=>{try{const v=localStorage.getItem(PICK);return SIZES[v]?v:DEF}catch(_){return DEF}};
 let SIZE=sizeOf();
 /* Model files are downloaded from Key Chat's own GitHub Releases (tag model-<name>), copied there by
    .github/workflows/model-mirror.yml. If the phone's browser refuses GitHub's download links, the same
@@ -33,13 +38,13 @@ const cfg=sz=>({cacheBackend:"indexeddb",model_list:[{
   model_id:MODEL_ID+"-"+sz,
   model_lib:VENDOR+"llm/"+SIZES[sz].hf.replace("-MLC","")+"_cs1k-webgpu.wasm",
   required_features:["shader-f16"],
-  overrides:{context_window_size:4096}}]});
+  overrides:{context_window_size:IOS?2048:4096}}]});
 let appConfig=cfg(SIZE);
 /* a page reload in the middle of loading means the phone ran out of memory for that size */
-let crashed=null; try{ crashed=localStorage.getItem(TRYING); localStorage.removeItem(TRYING); }catch(_){}
+let crashed=null; try{ crashed=localStorage.getItem(TRYING); localStorage.removeItem(TRYING); if(crashed&&DOWN[crashed]&&SIZE===crashed){ SIZE=DOWN[crashed]; appConfig=cfg(SIZE); localStorage.setItem(PICK,SIZE); } }catch(_){}
 
 const listeners=new Set();
-const state={ready:(()=>{try{return localStorage.getItem(FLAG)===SIZE}catch(_){return false}})(),loading:false,pct:0,text:"",error:crashed?`Key Chat closed while starting the ${crashed} model, which usually means this phone ran out of memory for it. Try a smaller size.`:"",busy:false};
+const state={ready:(()=>{try{return localStorage.getItem(FLAG)===SIZE}catch(_){return false}})(),loading:false,pct:0,text:"",error:crashed?(crashed!==SIZE?`Key Chat closed while the ${crashed} model was running, which means this phone ran out of memory for it. Switched to ${SIZE} (${SIZES[SIZE].label}); tap Download to get it.`:`Key Chat closed while the ${crashed} model was running, which usually means this phone ran out of memory. Close other apps and try again.`):"",busy:false};
 const emit=()=>listeners.forEach(f=>{try{f(state)}catch(_){}});
 let lib=null, engP=null;
 const W=()=>lib||(lib=import(VENDOR+"webllm/web-llm.js"));
@@ -49,6 +54,10 @@ function load(){
   state.loading=true; state.error=""; viaHF=false; state.source=""; emit();
   engP=(async()=>{
     if(!("gpu" in navigator)) throw new Error("this browser has no WebGPU. On iPhone it needs iOS 26 or later");
+    const ad=await navigator.gpu.requestAdapter();
+    if(!ad) throw new Error("WebGPU is switched off in this browser. On iPhone: Settings › Apps › Safari › Advanced › Feature Flags › WebGPU on");
+    if(!ad.features.has("shader-f16")) throw new Error("this browser's WebGPU can't do 16-bit maths (shader-f16), which Key Chat's model needs. Update the phone, or use Chrome on a computer");
+    if(IOS&&SIZE!=="Light"&&(ad.limits?.maxBufferSize||0)<(1<<30)){ SIZE="Light"; appConfig=cfg(SIZE); try{localStorage.setItem(PICK,SIZE)}catch(_){}; state.text="Using Light: this iPhone allows less memory per block than the bigger sizes need"; emit(); }
     const L=await W();
     window.__kcModelDownload=true; try{localStorage.setItem(TRYING,SIZE)}catch(_){}
     let e; try{ e=await L.CreateMLCEngine(appConfig.model_list[0].model_id,{appConfig,initProgressCallback:r=>{state.pct=Math.round((r.progress||0)*100);state.text=r.text||"";emit();}}); }
@@ -102,8 +111,8 @@ async function serve(path,init){
   let eng; try{ eng=await load(); }catch(e){ return json({error:{message:"The Key Chat model could not start: "+e.message}},503); }
   const req={messages:clean(body.messages||[]),temperature:body.temperature??0.6,max_tokens:Math.min(body.max_tokens||1024,1500),extra_body:{enable_thinking:false}};
   const signal=init&&init.signal;
-  state.busy=true;
-  const done=()=>{state.busy=false;};
+  state.busy=true; try{localStorage.setItem(TRYING,SIZE)}catch(_){}   /* a reload while answering also means too big */
+  const done=()=>{state.busy=false; try{localStorage.removeItem(TRYING)}catch(_){} };
   if(signal) signal.addEventListener("abort",()=>{try{eng.interruptGenerate()}catch(_){}} ,{once:true});
   if(!body.stream){
     try{ const r=await eng.chat.completions.create({...req,stream:false}); r.model="Key Chat "+SIZE; return json(r); }

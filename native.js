@@ -161,6 +161,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
    const cats=new Set([...category.options].map(o=>o.value));
    for(const c of [...new Set(d.items.map(x=>x.category).filter(Boolean))].sort())
     if(!cats.has(c)){const o=make("option","",c);o.value=c;category.append(o)}
+   for(const L of readLists()) addListItems(L.items||[]);
    linksLoaded=true;
   }catch(err){status.textContent=err.message;}
  }
@@ -296,7 +297,49 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
  }
  for(const name of ["All","Official","Skills","Tools","Links","Saved"])tabs.append(button(name,"kc-resource-tab"+(name===mode?" on":""),async()=>{mode=name;for(const b of tabs.children)b.classList.toggle("on",b.textContent===mode);if(name==="Links")await loadLinks();render()}));
  category.addEventListener("change",render);order.addEventListener("change",render);search.addEventListener("input",render);
- controls.append(category,order);body.append(intro,search,tabs,controls,status,list);
+ /* Paste any GitHub link: every SKILL.md in it is added to Key Chat (licence shown first). A list with no
+    skills (an "awesome" list) has the links in its README added to Links instead, kept on this phone. */
+ const ghRow=make("div","kc-gh-row"),ghIn=make("input","field");ghIn.type="url";ghIn.placeholder="Paste a GitHub link to add everything in it";ghIn.setAttribute("aria-label","GitHub link to add");
+ const USERLISTS="keychat.user-lists.v1";
+ const readLists=()=>{try{return JSON.parse(localStorage.getItem(USERLISTS)||"[]")}catch(_){return []}};
+ function addListItems(arr){const have=new Set(items.map(x=>x.id));for(const it of arr)if(!have.has(it.id)&&safeUrl(it.repository)){items.push(it);have.add(it.id)}}
+ async function addFromGitHub(link){
+  const m=String(link).trim().match(/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:\/(?:tree|blob)\/[^/]+\/?(.*))?\/?$/i);
+  if(!m) return "That isn't a GitHub repository link. It should look like github.com/owner/repo.";
+  const [,o,r,sub=""]=m; status.textContent="Reading "+o+"/"+r+" from GitHub\u2026";
+  let tree;
+  try{const t=await fetch("https://api.github.com/repos/"+o+"/"+r+"/git/trees/HEAD?recursive=1");
+   if(t.status===403||t.status===429) return "GitHub allows 60 lookups an hour without an account and that's used up. Try again in an hour.";
+   if(!t.ok) return "GitHub couldn't find "+o+"/"+r+" (it may be private or misspelt).";
+   tree=((await t.json()).tree||[]).map(x=>x.path);}catch(_){return "Couldn't reach GitHub. Check your connection."}
+  const base=RAW+o+"/"+r+"/HEAD/";
+  let lic=null; const lf=tree.find(x=>/^(licen[cs]e|copying)(\.\w+)?$/i.test(x)); if(lf){const t=await getText(base+lf); if(t) lic=t.split("\n").map(x=>x.trim()).filter(Boolean)[0].slice(0,60);}
+  const licTxt=lic||"No licence file found: for your own use only";
+  const skills=tree.filter(x=>/(^|\/)SKILL\.md$/i.test(x)&&(!sub||x.startsWith(sub)));
+  if(skills.length){
+   const take=skills.slice(0,60);
+   if(!confirm("Add "+take.length+" skill"+(take.length>1?"s":"")+" from "+o+"/"+r+(skills.length>60?" (the first 60 of "+skills.length+")":"")+"?\n\nLicence: "+licTxt+"\n\nTheir instructions are used in your chats when they fit. Text only, no code is run.")) return null;
+   let n=0; for(const pth of take){ status.textContent="Adding "+(n+1)+" of "+take.length+"\u2026"; const text=await getText(base+pth); if(!text) continue;
+    const name=(text.match(/^name:\s*(.+)$/m)||[])[1]?.trim().replace(/^["']|["']$/g,"")||pth.split("/").slice(-2,-1)[0]||r;
+    const nm=name.replace(/[^\w .-]/g,"").slice(0,60)||"skill";
+    const err=await install({id:"gh-"+o+"/"+r+"/"+pth,pkg:nm,name,files:{[nm+"/SKILL.md"]:text},licence:licTxt}); if(!err) n++; }
+   return "Added "+n+" skill"+(n===1?"":"s")+" from "+o+"/"+r+". Key Chat uses them when a message fits.";
+  }
+  const rd=tree.find(x=>/^readme\.md$/i.test(x)); const md=rd?await getText(base+rd):null;
+  if(!md) return "No skills or README links found in "+o+"/"+r+".";
+  const out=[]; let sec="", seen=new Set();
+  for(const line of md.split("\n")){ const h=line.match(/^#{1,4}\s+(.*)/); if(h){sec=h[1].replace(/[\[\]()#*`]/g,"").trim().slice(0,60);continue}
+   const k=line.match(/\[([^\]]{2,100})\]\((https:\/\/[^)\s]+)\)/); if(!k||/shields\.io|badge|awesome\.re/.test(k[2])||seen.has(k[2])) continue; seen.add(k[2]);
+   out.push({id:"ul-"+o+"/"+r+"-"+out.length,name:k[1].replace(/[`*_]/g,""),kind:"directory",category:o+"/"+r,section:sec,summary:(sec?sec+" \u00b7 ":"")+"From "+o+"/"+r+(lic?"":" (no licence file)"),source:o+"/"+r,repository:k[2],directory:"https://github.com/"+o+"/"+r,risk:"review-required"}); }
+  if(!out.length) return "No skills or links found in "+o+"/"+r+".";
+  if(!confirm("No skills in "+o+"/"+r+". Add its "+out.length+" links to Links instead?\n\nLicence: "+licTxt)) return null;
+  const lists=readLists().filter(x=>x.repo!==o+"/"+r); lists.push({repo:o+"/"+r,items:out.slice(0,3000)});
+  try{localStorage.setItem(USERLISTS,JSON.stringify(lists))}catch(_){return "Not enough space on this phone to keep that list."}
+  addListItems(out); return "Added "+out.length+" links from "+o+"/"+r+" to Links.";
+ }
+ const ghBtn=button("Add","kc-resource-install",async()=>{ ghBtn.disabled=true; const msg=await addFromGitHub(ghIn.value); ghBtn.disabled=false; if(msg){ ghIn.value=""; render(); status.textContent=msg; } });
+ ghRow.append(ghIn,ghBtn);
+ controls.append(category,order);body.append(intro,ghRow,search,tabs,controls,status,list);
  card.append(header,body);sheet.append(card);document.body.append(sheet);
  sheet.addEventListener("click",e=>{if(e.target===sheet)sheet.classList.remove("show")});
  const launch=button("Skills & Resources","navitem");launch.id="kcSkillsNav";launch.addEventListener("click",async()=>{
