@@ -1815,6 +1815,7 @@ async function answer(c, want){
     else if(imagePrompt){ const r=await generateImage(imagePrompt, ctl.signal); ai.image=r.data; ai.prompt=imagePrompt; ai.meta=r.meta; }
     else{
       const vision=c.msgs.some(m=>(m.att||[]).some(a=>a.kind==="img"&&a.data));
+      try{ await Promise.race([libPrime(c.msgs.slice(0,-1)),new Promise(r=>setTimeout(r,2500))]); }catch(_){ libAuto=null; }
       const r=await routeChat(toApi(c.msgs.slice(0,-1)),{vision,search:searchOn},txt=>{
         cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ if(!txt){ bEl.innerHTML=THINK; bEl.classList.remove("cursor"); return; } bEl.innerHTML=md(memStrip(txt)); bEl.classList.add("cursor");
           if(thread.scrollHeight-thread.scrollTop-thread.clientHeight<160) thread.scrollTop=thread.scrollHeight; }); }, ctl.signal);
@@ -2350,10 +2351,12 @@ async function agentSend(){
   const ctl=new AbortController(); BUSY[a.id]=ctl; renderAgent(); let rejected=false, changed=false, checked=false;
   const maxSteps=goal?(S.goalSteps||30):8;
   try{
+    /* Code also draws on Key Chat's own library: the best-matching coding skill or rule rides along for this task */
+    let codeLib=null; try{ await Promise.race([libPrime(a.msgs),new Promise(r=>setTimeout(r,2500))]); codeLib=libAuto; libAuto=null; }catch(_){}
     for(let step=0;step<maxSteps&&!ctl.signal.aborted;step++){
       while(a.queue&&a.queue.length) a.msgs.push({role:"user",content:"(Sent while you were working) "+a.queue.shift()});
       const ai={role:"assistant",content:"",t:Date.now()}; a.msgs.push(ai); renderAgent();
-      const api=[{role:"system",content:agentSystem(a)+(goal?GOAL_RULES:"")+"\n"+(S.system||"")}, ...a.msgs.slice(0,-1).slice(-20).map(m=>({role:m.role==="assistant"?"assistant":"user",content:m.content.slice(0,9000)}))];
+      const api=[{role:"system",content:agentSystem(a)+(goal?GOAL_RULES:"")+"\n"+(S.system||"")+(codeLib?"\n\nSKILL FROM KEY CHAT'S LIBRARY ("+codeLib.name+"). Follow it where it fits:\n"+codeLib.text:"")}, ...a.msgs.slice(0,-1).slice(-20).map(m=>({role:m.role==="assistant"?"assistant":"user",content:m.content.slice(0,9000)}))];
       const opts={vision:false,search:false}; if(a.model) opts.pin=a.model;
       let raf=0; const r=await routeChat(api,opts,t=>{ cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ ai.content=t; renderAgent(); }); },ctl.signal);
       cancelAnimationFrame(raf); ai.content=r.text; ai.model=r.meta&&r.meta.model; addUse(api.reduce((n,m)=>n+m.content.length,0)+r.text.length); renderAgent();
@@ -2602,6 +2605,29 @@ function pickSkills(list,msgs){ const last=[...msgs].reverse().find(m=>m.role===
   const scored=rest.map(p=>{ const c=skillCard(p), nm=p.name.toLowerCase(); let s=0; for(const w of words) if(c.has(w)) s++; if(ql.includes(nm)||ql.includes(nm.replace(/[-_]/g," "))) s+=5; return {p,s}; })
     .filter(x=>x.s>=1).sort((a,b)=>b.s-a.s).slice(0,2).map(x=>x.p);
   return always.concat(scored); }
+
+/* Key Chat's own skill library (skills/lib, copied from openly licensed lists): when a message clearly
+   matches one library skill, that skill's text is fetched from Key Chat's own site and sent with the
+   message, so users get it without installing anything. */
+const LIB_STOP=new Set([...SK_STOP,..."write create build new add file files code project best practice practices guide agent skill rules cursorrules prompt expert".split(" ")]);
+const libWords=t=>(String(t).toLowerCase().match(/[a-z0-9][a-z0-9+#.]{1,}/g)||[]).map(w=>w.replace(/\.$/,"")).filter(w=>w.length>1&&!LIB_STOP.has(w)).map(skStem);
+let LIB=null, libAuto=null; const LIBTXT=new Map();
+async function libPrime(msgs){
+  libAuto=null; if(S.libAuto===false) return;
+  const last=[...msgs].reverse().find(m=>m.role==="user"), q=String(last?.content||""); if(q.trim().length<10) return;
+  if(!LIB){ const r=await fetch(new URL("skills/lib-index.json",document.baseURI)); if(!r.ok) return; const d=await r.json();
+    const items=(d.items||[]).filter(x=>x.lib), DF=new Map();
+    const L=items.map(x=>{ const n=new Set(libWords(x.name)), sm=new Set(libWords(x.summary)); for(const w of new Set([...n,...sm])) DF.set(w,(DF.get(w)||0)+1); return {x,n,sm}; });
+    LIB={L,idf:w=>Math.log(items.length/(1+(DF.get(w)||0)))}; }
+  const W=new Set(libWords(q)); let best=null;
+  for(const e of LIB.L){ if(!e.n.size) continue; let nh=0,sc=0,mx=0;
+    for(const w of W){ if(e.n.has(w)){ nh++; const v=LIB.idf(w); sc+=3*v; mx=Math.max(mx,v); } else if(e.sm.has(w)) sc+=LIB.idf(w); }
+    if(nh<1||nh/e.n.size<(e.n.size>2?0.6:0.5)||mx<3.5) continue; if(!best||sc>best.sc) best={sc,x:e.x}; }
+  if(!best||best.sc<8) return;
+  if(plugs().some(p=>p.id===best.x.id)) return;   /* already installed: the normal router handles it */
+  let t=LIBTXT.get(best.x.id); if(!t){ const r=await fetch(new URL(best.x.lib,document.baseURI)); if(!r.ok) return; t=await r.text(); LIBTXT.set(best.x.id,t); }
+  libAuto={name:best.x.name,licence:best.x.licence||"",text:t.replace(/^---[\s\S]*?---\s*/,"").slice(0,12000)};
+}
 function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
   const picked=pickSkills(plugs().filter(p=>p.on&&!off.includes(p.id)),msgs); lastSkills=picked.map(p=>p.name);
   for(const C of picked){ const base=C.pkg+"/", skill=C.files[base+"SKILL.md"]; if(skill){
@@ -2610,6 +2636,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
     const last=[...msgs].reverse().find(m=>m.role==="user"), q=(last?.content||"").toLowerCase();
     const refs=Object.keys(C.files).filter(k=>k.startsWith(base+"references/")).map(k=>{ const words=k.split("/").pop().replace(/\.md$/,"").split("-").filter(w=>w.length>3&&!["with","from","operations","operator"].includes(w)); return {k,s:words.filter(w=>q.includes(w)||q.includes(w.replace(/s$/,""))).length}; }).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,2);
     for(const r of refs) parts.push("REFERENCE MODULE "+r.k.split("/").pop()+":\n"+C.files[r.k].slice(0,9000)); } }
+  if(libAuto){ parts.push("SKILL FROM KEY CHAT'S LIBRARY ("+libAuto.name+(libAuto.licence?", "+libAuto.licence:"")+"). Follow it where it fits this request:\n"+libAuto.text); lastSkills=lastSkills.concat(libAuto.name); }
   if(S.system.trim()) parts.push(S.system.trim());
   if((S.memory||[]).length) parts.push("WHAT YOU KNOW ABOUT THE USER (from earlier chats):\n- "+S.memory.join("\n- "));
   parts.push(MEM_RULE); parts.push(TOOL_RULE); return parts.join("\n\n"); }
@@ -2651,7 +2678,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
 
 <script>
 /* ===== v25 settings navigation and header model button ===== */
-(function(){ const KC_V="47", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
+(function(){ const KC_V="48", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
   const back={background:"general"};
   function go(p){ sh.dataset.page=p; sh.querySelectorAll(".spage").forEach(x=>x.classList.toggle("on",x.dataset.page===p)); $("#setTitle").textContent=T[p]||"Settings"; sh.querySelector(".bd").scrollTop=0; if(p==="home") sums(); }
   window.kcSettingsGo=go;
