@@ -153,6 +153,9 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
    if(!r.ok)throw new Error("Link directory unavailable ("+r.status+")");
    const d=await r.json();
    if(d.schemaVersion!==1||!Array.isArray(d.items))throw new Error("Link directory format is invalid");
+   /* the 48 lists Karan chose (awesome.json): names and links, descriptions only where the list's licence allows */
+   try{const ar=await fetch(new URL("skills/awesome.json",document.baseURI));if(ar.ok){const ad=await ar.json();if(ad.schemaVersion===1&&Array.isArray(ad.items)){
+    for(const it of ad.items){const L=ad.lists?.[it.source]||{};it.directory="https://github.com/"+it.source;it.risk="review-required";if(!it.summary)it.summary=(it.section?it.section+" \u00b7 ":"")+"Listed in "+it.source+(L.licence?"":" (no licence file: name and link only)")+".";d.items.push(it)}}}}catch(_){}
    const have=new Set(items.map(x=>x.id));
    for(const it of d.items)if(!have.has(it.id)&&safeUrl(it.repository)){items.push(it);have.add(it.id)}
    const cats=new Set([...category.options].map(o=>o.value));
@@ -196,6 +199,16 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
   if(!confirm("Add "+item.name+" to Key Chat?\n\nFetched from github.com/"+item.shPath.split("/").slice(0,2).join("/")+" ("+got.where+").\nLicence: "+lic+"\n\nIts instructions will be sent with your messages when they fit. Text only, no code is run."))return null;
   return install({id:item.id,pkg:item.name,name:item.name,files:{[item.name+"/SKILL.md"]:got.text},licence:lic});
  }
+ /* Texts copied into Key Chat (skills/lib/…) under their own licence, or one exact file on GitHub when the list has no licence. */
+ async function addFromLib(item){
+  let text=null,where,lic;
+  if(item.lib){ text=await getText(new URL(item.lib,document.baseURI).href); where="Key Chat's own copy"; lic=item.licence||"See source"; }
+  else if(item.ghFile){ const [o,r,...rest]=item.ghFile.split("/"); text=await getText(RAW+o+"/"+r+"/HEAD/"+rest.join("/")); where="github.com/"+o+"/"+r; lic="No licence file found: for your own use only"; }
+  if(!text) return "Could not read "+item.name+". Check your connection and try again.";
+  if(!confirm("Add "+item.name+" to Key Chat?\n\nFrom "+where+".\nLicence: "+lic+"\n\nIts instructions will be sent with your messages when they fit. Text only, no code is run."))return null;
+  const nm=item.name.replace(/[^\w .-]/g,"").slice(0,60)||"skill";
+  return install({id:item.id,pkg:nm,name:item.name,files:{[nm+"/SKILL.md"]:text},licence:lic});
+ }
  async function uninstall(id){
   const S=window.__keychat?.S;if(!S||!S.plugins)return;
   S.plugins=S.plugins.filter(p=>p.id!==id);
@@ -231,7 +244,7 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
    if(item.official)tag.after(make("span","kc-resource-tag","Official"));
    const actions=make("div","kc-resource-actions"),repoUrl=safeUrl(item.repository),directoryUrl=safeUrl(item.directory);
    if(repoUrl){const a=make("a","kc-resource-link","Source repository");a.href=repoUrl;a.target="_blank";a.rel="noopener noreferrer";actions.append(a)}
-   if(directoryUrl){const a=make("a","kc-resource-link","Find on skills.sh");a.href=directoryUrl;a.target="_blank";a.rel="noopener noreferrer";actions.append(a)}
+   if(directoryUrl){const a=make("a","kc-resource-link",/skills\.sh/.test(directoryUrl)?"Find on skills.sh":"Open the list");a.href=directoryUrl;a.target="_blank";a.rel="noopener noreferrer";actions.append(a)}
    const savedItem=savedIds.has(item.id);
    const save=button(savedItem?"Remove saved reference":"Save reference","kc-resource-save",()=>{
     const current=readSaved();
@@ -255,6 +268,16 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
     actions.append(act);
     const lic=make("span","kc-resource-meta","Text included under "+pk.licence);
     actions.append(lic);
+   }
+   if(!pk&&(item.lib||item.ghFile)){
+    const have=isInstalled(item.id);
+    const act=button(have?"Remove from Key Chat":"Add to Key Chat","kc-resource-install"+(have?" on":""),async()=>{
+     if(have){await uninstall(item.id);render();return}
+     act.disabled=true;act.textContent="Adding\u2026";
+     const err=await addFromLib(item); if(err)status.textContent=err; render();
+    });
+    act.setAttribute("data-install",item.id);actions.append(act);
+    if(item.licence)actions.append(make("span","kc-resource-meta","Text included under "+item.licence));
    }
    if(!pk&&item.shPath){
     const have=isInstalled(item.id);
@@ -289,6 +312,10 @@ theme();new MutationObserver(theme).observe(document.documentElement,{attributes
     if(pr.ok){const pd=await pr.json();if(pd.schemaVersion===1&&Array.isArray(pd.packs))for(const pk of pd.packs)packs.set(pk.id,pk)}
    }catch(_){ /* the catalogue still works without installable packs */ }
    const seen=new Set();items=data.items.filter(x=>x&&typeof x.id==="string"&&!seen.has(x.id)&&typeof x.name==="string"&&typeof x.summary==="string"&&safeUrl(x.repository));items.forEach(x=>seen.add(x.id));
+   try{
+    const lr=await fetch(new URL("skills/lib-index.json",document.baseURI));
+    if(lr.ok){const ld=await lr.json();if(ld.schemaVersion===1&&Array.isArray(ld.items)){const have=new Set(items.map(x=>x.id));for(const x of ld.items)if(!have.has(x.id)&&safeUrl(x.repository))items.push(x)}}
+   }catch(_){ /* the catalogue still works without the library */ }
    try{
     const sr=await fetch(new URL("skills/sh-index.json",document.baseURI));
     if(sr.ok){const sd=await sr.json(); if(sd.schemaVersion===1&&Array.isArray(sd.skills)){
