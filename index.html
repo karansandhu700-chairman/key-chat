@@ -1469,6 +1469,46 @@ async function* sse(resp){
 }
 async function errText(r){ try{ const j=await r.json(); return j.error?.message||j.message||j.detail||JSON.stringify(j).slice(0,140); }catch{ return r.statusText||""; } }
 const netWhy = e => /Failed to fetch|NetworkError|Load failed|fetch/i.test(e.message||"") ? "couldn't connect (the provider may block browser apps; try your relay)" : (e.message||"network error");
+
+/* ============ Deep thinking ============
+   Learned from fusion-fable (independent panel, then a judge), oh-my-fable (turn a vague ask into goal,
+   context, scope and done-criteria first) and the Fable orchestrator (send hard work up a tier).
+   1. The same question goes, unchanged, to up to three DIFFERENT models at once, none seeing the others.
+   2. A judge model reads every answer: what they agree on, where they disagree and who is right,
+      what only one saw, what all missed. It then writes one final answer grounded in that.
+   For code the judge takes the strongest candidate as the base and grafts in fixes from the others,
+   never two programs pasted together. Runs on whatever models Key Chat can reach, its own model included. */
+const DEEP_RE=/\b(compare|analy[sz]e|analysis|design|architect|debug|why does|why is|prove|strategy|plan for|trade-?offs?|best way|should i|evaluate|review|pros and cons|explain how|step by step|optimi[sz]e|root cause)\b/i;
+function deepWanted(q){ const m=S.deep||"auto"; q=String(q||"");
+  if(/^\s*\/deep\b|\bthink (hard|deeply)\b|\bdeep think/i.test(q)) return true;
+  if(m==="off") return false; if(m==="always") return q.trim().length>8;
+  return q.length>320 || (q.length>60 && DEEP_RE.test(q)); }
+const JUDGE=`You are Key Chat's judge. Several models answered the user's last message independently; their answers are below, labelled.
+First decide the kind of task.
+- If it asks for code, a script, a config or another artifact: pick the strongest candidate as the base, graft in specific fixes or edge cases another candidate got right, and check the seams (names, imports, types, units). Output ONE complete working version, then 2-4 lines on what you took from whom.
+- Otherwise: work out silently (1) where they agree (high confidence), (2) where they contradict and which side has the better evidence or reasoning, (3) useful points only one raised, (4) what they all missed. Then write the final answer.
+Rules: answer the user directly in Key Chat's normal voice; never mention "panelists", "candidates" or this process unless the user asks; never average two contradicting claims, choose and say why when it matters; drop anything wrong; if they all lack a fact, say what is missing instead of inventing it.`;
+async function deepAnswer(apiMsgs, opts, onToken, signal){
+  const cl=candidates(opts), panel=[], seen=new Set();
+  for(const e of cl){ if(seen.has(e.p)) continue; seen.add(e.p); panel.push(e); if(panel.length===3) break; }
+  if(panel.length<2) return null;
+  let done=0; const say=()=>onToken(`_Thinking deeply: ${done} of ${panel.length} models have answered…_`); say();
+  const runs=await Promise.allSettled(panel.map(e=>routeChat(apiMsgs,{...opts,pin:e},()=>{},signal).then(r=>{done++; if(!signal.aborted) say(); return r;})));
+  if(signal.aborted) throw Object.assign(new Error("Stopped."),{stopped:true});
+  const ok=[], models=new Set();
+  for(const r of runs) if(r.status==="fulfilled"&&r.value?.text?.trim()&&!models.has(r.value.meta?.model)){ models.add(r.value.meta?.model); ok.push(r.value); }
+  if(!ok.length){ const f=runs.find(r=>r.status==="rejected"); if(f) throw f.reason; return null; }
+  if(ok.length===1){ onToken(""); return ok[0]; }
+  onToken("_Comparing the answers…_");
+  const last=[...apiMsgs].reverse().find(m=>m.role==="user");
+  const qtext=typeof last?.content==="string"?last.content:(last?.content||[]).map(x=>x.text||"").join(" ");
+  const sys=(apiMsgs[0]?.role==="system"?apiMsgs[0].content+"\n\n":"")+JUDGE;
+  const body="USER'S MESSAGE:\n"+qtext+"\n\n"+ok.map((r,i)=>`=== ANSWER ${String.fromCharCode(65+i)} (${r.meta?.model||"model"}) ===\n`+String(r.text).slice(0,12000)).join("\n\n");
+  const hist=apiMsgs.slice(apiMsgs[0]?.role==="system"?1:0,-1).slice(-6);
+  const r=await routeChat([{role:"system",content:sys},...hist,{role:"user",content:body}],{...opts,vision:false},onToken,signal);
+  r.meta={...r.meta,deep:ok.map(x=>x.meta?.model).filter(Boolean)};
+  return r;
+}
 async function routeChat(messages, opts, onToken, signal){
   const cl=candidates(opts), privateMode=S.platinum?.profile==="private", pinAllowed=opts.pin&&configured(opts.pin.p)&&(!privateMode||PROVIDERS[opts.pin.p]?.tier==="local"), list=pinAllowed?[opts.pin,...cl.filter(e=>!(e.p===opts.pin.p&&e.m===opts.pin.m))]:cl, trail=[], t0=performance.now();
   if(!list.length) throw Object.assign(new Error(S.platinum?.profile==="private" ? "Private profile needs an active local provider. Open Platinum Intelligence → Manage models." : opts.search ? "Search needs a free Groq key. Add one in Settings." :
@@ -1629,7 +1669,7 @@ function metaHtml(m){
   if(!m.meta) return ""; const x=m.meta, t=x.trail||[], shown=t.slice(-10), more=t.length-shown.length;
   const tried = x.failovers ? `<span class="tag">tried ${x.failovers+1} models</span>` : "";
   const tr = x.failovers ? `<details class="trail"><summary>Details</summary>${more>0?`<div>…${more} earlier attempts</div>`:""}${shown.map(r=>`<div>${r.ok?"✓":"✗"} ${esc(PROVIDERS[r.p]?.name||r.p)} · ${esc(r.m)}${r.ok?" · "+fmtMs(r.ms):" · "+esc(r.why)}</div>`).join("")}</details>`:"";
-  return `<div class="meta"><span class="tag">${esc(x.model)}</span>${(m.skills||[]).map(n=>`<span class="tag" title="Skill used for this reply">Skill: ${esc(n)}</span>`).join("")}<span class="tag">${fmtMs(x.ms)}</span>${tried}${x.fallback?`<span class="tag" title="Your chosen model was busy, so another model answered">${esc(String(x.fallback).split("/").pop())} was busy</span>`:""}${x.partial?'<span class="tag">cut off</span>':""}${x.stopped?'<span class="tag">stopped</span>':""}</div>${tr}`;
+  return `<div class="meta">${x.deep?`<span class="tag" title="Deep thinking: ${esc(x.deep.join(", "))} answered on their own, then ${esc(x.model)} compared them and wrote this">Deep · ${x.deep.length} models</span>`:""}<span class="tag">${esc(x.model)}</span>${(m.skills||[]).map(n=>`<span class="tag" title="Skill used for this reply">Skill: ${esc(n)}</span>`).join("")}<span class="tag">${fmtMs(x.ms)}</span>${tried}${x.fallback?`<span class="tag" title="Your chosen model was busy, so another model answered">${esc(String(x.fallback).split("/").pop())} was busy</span>`:""}${x.partial?'<span class="tag">cut off</span>':""}${x.stopped?'<span class="tag">stopped</span>':""}</div>${tr}`;
 }
 function msgHtml(m,i,last){
   if(m.role==="user"){
@@ -1816,9 +1856,13 @@ async function answer(c, want){
     else{
       const vision=c.msgs.some(m=>(m.att||[]).some(a=>a.kind==="img"&&a.data));
       try{ await Promise.race([libPrime(c.msgs.slice(0,-1)),new Promise(r=>setTimeout(r,2500))]); }catch(_){ libAuto=null; }
-      const r=await routeChat(toApi(c.msgs.slice(0,-1)),{vision,search:searchOn},txt=>{
+      const api=toApi(c.msgs.slice(0,-1)), lastQ=c.msgs.slice(0,-1).reverse().find(m=>m.role==="user")?.content||"";
+      const paint=txt=>{
         cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ if(!txt){ bEl.innerHTML=THINK; bEl.classList.remove("cursor"); return; } bEl.innerHTML=md(memStrip(txt)); bEl.classList.add("cursor");
-          if(thread.scrollHeight-thread.scrollTop-thread.clientHeight<160) thread.scrollTop=thread.scrollHeight; }); }, ctl.signal);
+          if(thread.scrollHeight-thread.scrollTop-thread.clientHeight<160) thread.scrollTop=thread.scrollHeight; }); };
+      let r=null;
+      if(!searchOn && !vision && deepWanted(lastQ)) r=await deepAnswer(api,{vision,search:false},paint,ctl.signal);
+      if(!r) r=await routeChat(api,{vision,search:searchOn},paint,ctl.signal);
       cancelAnimationFrame(raf); const act=(r.text||"").match(ACT_RE); ai.content=memCapture(r.text); ai.meta=r.meta; if(act) ai.act={tool:act[1].toLowerCase(),prompt:act[2].trim()}; if(lastSkills.length) ai.skills=lastSkills.slice();
     }
   }catch(err){ cancelAnimationFrame(raf); if(err.stopped) c.msgs.pop(); else { ai.error=err.message; ai.trail=err.trail; ai.fix=err.fix; } }
@@ -2235,7 +2279,7 @@ $("#dismissInstall").onclick=()=>{ S.noInstall=true; save(); $("#installBanner")
      the offline path testable instead of only existing in production. */
   if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")) navigator.serviceWorker.register("sw.js").catch(()=>{});
   renderAll();
-  window.__keychat={get S(){return S;}, PROVIDERS, candidates, isVision, flush, transcribe, generateImage, ready:true};
+  window.__keychat={get S(){return S;}, PROVIDERS, candidates, isVision, flush, transcribe, generateImage, toast, ready:true};
 })();
 
 </script>
@@ -2577,6 +2621,7 @@ $("#tidyBtn").onclick=()=>{ const bad=e=>{ const s=st(e.p,e.m), n=s.ok+s.fail; r
 /* ---- Karan Chief mode + memory. The package and memories stay on this device. ---- */
 /* Key Chat's own tools. Every model is told what Key Chat can do and runs a tool with one action line,
    so no model answers "I can't" for something Key Chat itself does. */
+const SHARPEN="HOW TO WORK: Before answering, work out silently what the person actually wants (the goal), what you already know from this chat (context), what to leave alone (scope) and what a finished answer looks like (done). Then give that finished answer. Do only what was asked, completely. If one missing fact truly blocks you, ask one short question; otherwise make a sensible assumption and say it in one line. Never invent facts, figures or sources.";
 const TOOL_RULE="KEY CHAT TOOLS: You are running inside Key Chat, which has its own tools. Never say you cannot edit photos, make images or make files: Key Chat can. To use a tool, write one short sentence and then, on its own line, exactly [[do: TOOL | details]]. The app runs it and shows the result. Tools:\n- photo: edit the user's most recent photo on this phone. Details say what to do with the background: 'remove', 'white' (or any colour), 'blur', or a scene such as 'beach at sunset'. It changes backgrounds only; it cannot change faces, bodies or clothes.\n- image: create a new picture. Details = a full description.\n- pdf, docx, xlsx, csv, zip: make that file. Details = what it should contain.\nUse a tool only when the user wants that result. If the user's wish is unclear, ask one short question instead. For code, write the code in your reply; for a whole project, tell the user to open Code.";
 const ACT_RE=/\[\[do:\s*([a-z]+)\s*\|\s*([^\]]*)\]\]/i;
 const actStrip=t=>(t||"").replace(/\n?\[\[do:[^\]]*\]\]/gi,"").replace(/\n?\[\[do:?[^\]]*$/i,"");
@@ -2639,7 +2684,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
   if(libAuto){ parts.push("SKILL FROM KEY CHAT'S LIBRARY ("+libAuto.name+(libAuto.licence?", "+libAuto.licence:"")+"). Follow it where it fits this request:\n"+libAuto.text); lastSkills=lastSkills.concat(libAuto.name); }
   if(S.system.trim()) parts.push(S.system.trim());
   if((S.memory||[]).length) parts.push("WHAT YOU KNOW ABOUT THE USER (from earlier chats):\n- "+S.memory.join("\n- "));
-  parts.push(MEM_RULE); parts.push(TOOL_RULE); return parts.join("\n\n"); }
+  parts.push(SHARPEN); parts.push(MEM_RULE); parts.push(TOOL_RULE); return parts.join("\n\n"); }
 (function(){ const rd=(d,o,n)=>{ let v=0; for(let i=n-1;i>=0;i--) v=v*256+d[o+i]; return v; };
   async function unzip(buf){ const d=new Uint8Array(buf), out={}, td=new TextDecoder(); let e=d.length-22; while(e>=0&&rd(d,e,4)!==0x06054b50) e--; if(e<0) throw new Error("not a zip file");
     let p=rd(d,e+16,4); const n=rd(d,e+10,2);
@@ -2678,7 +2723,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
 
 <script>
 /* ===== v25 settings navigation and header model button ===== */
-(function(){ const KC_V="50", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
+(function(){ const KC_V="51", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
   const back={background:"general"};
   function go(p){ sh.dataset.page=p; sh.querySelectorAll(".spage").forEach(x=>x.classList.toggle("on",x.dataset.page===p)); $("#setTitle").textContent=T[p]||"Settings"; sh.querySelector(".bd").scrollTop=0; if(p==="home") sums(); }
   window.kcSettingsGo=go;
@@ -2941,7 +2986,7 @@ var homeGoal=false;
 <script src="centres.js?v=4"></script>
 <script src="earn.js?v=1"></script>
 <script src="plans.js?v=1"></script>
-<script src="two-sections.js?v=2"></script>
+<script src="two-sections.js?v=3"></script>
 </body>
 </html>
 
