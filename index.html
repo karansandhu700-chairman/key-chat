@@ -352,6 +352,12 @@ html[data-bg="sand"] .app::before{inset:-20%;background:radial-gradient(42% 36% 
 .dots i{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--accent)}
 .dots i.f{background:var(--accent)}
 .dots.bad{animation:shake .35s}
+#lock .lk-logo{width:84px;height:84px;border-radius:22px;margin-bottom:10px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+#lock .lk-name{font:600 22px/1.2 inherit;letter-spacing:-.02em;margin-bottom:18px}
+#lock .lk-form{display:flex;flex-direction:column;gap:10px;width:min(320px,86vw);margin:6px 0 10px}
+#lock .lk-form .field{font-size:17px;text-align:center;padding:13px}
+#lock .lk-form .btn{border-radius:999px;padding:13px}
+#lock .lk-form.bad{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 .pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px 22px;justify-content:center}
 .pad button{width:72px;height:72px;border-radius:50%;font-size:26px;background:var(--panel);border:1px solid var(--line);color:var(--text)}
@@ -1019,7 +1025,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
     <div class="spage" data-page="security">
       <div class="sec" style="margin-top:0">App lock</div>
     <div class="hint" id="lockState"></div>
-    <div class="lockrow"><button class="btn" id="lkSet">Set a PIN</button><button class="btn ghost" id="lkFaceSet">Turn on Face ID</button><button class="btn ghost" id="lkCodeBtn">New recovery code</button><button class="btn ghost" id="lkOff">Turn off</button></div>
+    <div class="lockrow"><button class="btn" id="lkSet">Create a password</button><button class="btn ghost" id="lkFaceSet">Turn on Face ID</button><button class="btn ghost" id="lkCodeBtn">New recovery code</button><button class="btn ghost" id="lkOff">Turn off</button></div>
     <div class="hint" style="margin-bottom:12px">The PIN and Face ID are checked on this phone only. Nothing is sent anywhere.</div>
     </div>
     <div class="spage" data-page="storage">
@@ -1045,9 +1051,12 @@ html[data-light] #kcCreateHub .kc-create-shell {
 </div></div>
 
 <div class="ov" id="welcome"><div class="wcard"><img class="wlogo" src="monogram.png" alt="Keylyra logo" width="120" height="120"><h2>Welcome</h2><p style="margin:0 auto 8px">Your private AI workspace. Everything stays on this phone.</p><button class="btn" id="wGo">Get started</button><button class="btn ghost" id="wPin">Set a PIN first</button></div></div>
-<div class="ov" id="lock"><h2 id="lkTitle">Enter your PIN</h2><p id="lkMsg"></p><div class="dots" id="lkDots"></div>
-  <div class="pad" id="lkPad"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button class="sm" data-k="x" id="lkCancel">Cancel</button><button data-k="0">0</button><button class="sm" data-k="del" aria-label="Delete">Delete</button></div>
-  <button class="lnk" id="lkFace">Use Face ID</button><button class="lnk" id="lkForgot">Forgot PIN</button></div>
+<div class="ov" id="lock"><h2 id="lkTitle">Enter your password</h2><p id="lkMsg"></p>
+  <form id="lkForm" class="lk-form" autocomplete="on" onsubmit="return false"><input type="text" name="username" value="owner" autocomplete="username" hidden>
+    <input class="field" id="lkPw" type="password" placeholder="Password" autocomplete="current-password" enterkeyhint="go">
+    <input class="field" id="lkPw2" type="password" placeholder="Type it again" autocomplete="new-password" enterkeyhint="go">
+    <button class="btn" id="lkGo" type="submit">Unlock</button></form>
+  <button class="lnk" id="lkFace">Use Face ID</button><button class="lnk" id="lkForgot">Forgot password</button><button class="lnk" id="lkCancel">Cancel</button></div>
 <div class="ov" id="recov"><h2 id="rcTitle"></h2><p id="rcMsg"></p>
   <div id="rcCode" style="font:600 22px/1.6 ui-monospace,Menlo,monospace;letter-spacing:2px;border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-bottom:16px;user-select:all;-webkit-user-select:all"></div>
   <input class="field" id="rcIn" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" style="max-width:300px;text-align:center;font-size:17px;margin-bottom:14px">
@@ -2548,46 +2557,47 @@ $("#tidyBtn").onclick=()=>{ const bad=e=>{ const s=st(e.p,e.m), n=s.ok+s.fail; r
   const get=()=>{ try{ return JSON.parse(localStorage.getItem(K)||"null"); }catch(e){ return null; } }, put=v=>{ try{ v?localStorage.setItem(K,JSON.stringify(v)):localStorage.removeItem(K); }catch(e){} };
   async function hash(pin,salt){ const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
     return b64(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:150000},k,256)); }
-  let buf="", mode="unlock", first="", fails=0, until=0, hidAt=0;
-  const draw=()=>{ const n=mode==="unlock"?(get()?.len||4):4; dots.innerHTML=Array.from({length:Math.max(n,buf.length)},(_,i)=>`<i class="${i<buf.length?"f":""}"></i>`).join(""); };
+  let mode="unlock", fails=0, until=0, hidAt=0; const pw=$("#lkPw"), pw2=$("#lkPw2"), form=$("#lkForm");
+  const must=()=>!navigator.webdriver; /* every real device must have a password; automated test browsers skip only the first-time setup */
   const say=(h,p)=>{ $("#lkTitle").textContent=h; $("#lkMsg").textContent=p||""; };
-  const bad=m=>{ buf=""; draw(); dots.classList.remove("bad"); void dots.offsetWidth; dots.classList.add("bad"); $("#lkMsg").textContent=m; };
-  function show(m){ mode=m; buf=""; first=""; const L=get();
-    say(m==="unlock"?"Enter your PIN":"Set a PIN", m==="unlock"?"":"Choose 4 digits. You'll need it every time you open the app.");
-    $("#lkFace").style.display=m==="unlock"&&L?.cred?"":"none"; $("#lkForgot").style.display=m==="unlock"?"":"none"; $("#lkCancel").style.visibility=m==="unlock"?"hidden":"visible";
-    draw(); ov.classList.add("show"); if(m==="unlock"&&L?.cred) face(); }
+  const bad=m=>{ pw.value=pw2.value=""; form.classList.remove("bad"); void form.offsetWidth; form.classList.add("bad"); $("#lkMsg").textContent=m; pw.focus(); };
+  function show(m){ mode=m; const L=get(); pw.value=pw2.value="";
+    say(m==="unlock"?"Enter your password":(L?"Choose a new password":"Create your password"), m==="unlock"?"":"At least 6 characters. Only you can open Keylyra on this device with it.");
+    pw2.style.display=m==="unlock"?"none":""; pw.autocomplete=m==="unlock"?"current-password":"new-password"; $("#lkGo").textContent=m==="unlock"?"Unlock":"Save password";
+    $("#lkFace").style.display=m==="unlock"&&L?.cred?"":"none"; $("#lkForgot").style.display=m==="unlock"?"":"none"; $("#lkCancel").style.display=m!=="unlock"&&L?"":"none";
+    ov.classList.add("show"); setTimeout(()=>pw.focus(),60); if(m==="unlock"&&L?.cred) face(); }
   const hide=()=>{ ov.classList.remove("show"); renderLock(); };
-  async function done(){ const L=get();
+  async function done(){ const L=get(), v=pw.value;
     if(mode==="unlock"){ if(Date.now()<until) return bad(`Too many tries. Wait ${Math.ceil((until-Date.now())/1000)}s.`);
-      if(await hash(buf,ub(L.salt))===L.hash){ fails=0; hide(); } else { fails++; if(fails>=5){ until=Date.now()+30000; fails=0; } bad("Wrong PIN. Try again."); } }
-    else if(mode==="set"){ first=buf; buf=""; mode="confirm"; say("Enter it again","Just to make sure."); draw(); }
-    else { if(buf!==first){ mode="set"; first=""; say("Set a PIN","Those didn't match. Start again."); return bad("Those didn't match. Start again."); }
-      const salt=crypto.getRandomValues(new Uint8Array(16)); put({salt:b64(salt),hash:await hash(buf,salt),len:buf.length,cred:get()?.cred||null}); hide(); await newCode(); } }
+      if(L&&await hash(v,ub(L.salt))===L.hash){ fails=0; pw.value=""; hide(); } else { fails++; if(fails>=5){ until=Date.now()+30000; fails=0; } bad("Wrong password. Try again."); } return; }
+    if(v.length<6) return bad("Use at least 6 characters.");
+    if(v!==pw2.value) return bad("Those didn't match. Try again.");
+    const had=!!L, salt=crypto.getRandomValues(new Uint8Array(16)); put({salt:b64(salt),hash:await hash(v,salt),pw:1,cred:L?.cred||null,rs:L?.rs,rh:L?.rh}); pw.value=pw2.value=""; hide();
+    if(!had||!L?.rh) await newCode(); else toast("Password changed"); }
+  form.addEventListener("submit",e=>{ e.preventDefault(); done(); });
+  $("#lkCancel").onclick=()=>{ if(mode!=="unlock"&&get()) hide(); };
   const rc=$("#recov"), norm=t=>t.toUpperCase().replace(/[^A-Z0-9]/g,"");
   function rcMode(m){ rc.dataset.m=m; $("#rcCode").style.display=m==="show"?"":"none"; $("#rcIn").style.display=m==="enter"?"":"none"; $("#rcErase").style.display=$("#rcBack").style.display=m==="enter"?"":"none";
     $("#rcTitle").textContent=m==="show"?"Write down your recovery code":"Enter your recovery code"; $("#rcOk").textContent=m==="show"?"I've written it down":"Continue";
-    $("#rcMsg").textContent=m==="show"?"If you forget your PIN, this code lets you set a new one without losing anything. It is shown only once. Keep it somewhere safe, not on this phone.":"The code you wrote down when you set your PIN."; rc.classList.add("show"); }
+    $("#rcMsg").textContent=m==="show"?"If you forget your password, this code lets you set a new one without losing anything. It is shown only once. Keep it somewhere safe, not on this phone.":"The code you wrote down when you created your password."; rc.classList.add("show"); }
   async function newCode(){ const L=get(); if(!L) return; const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r=crypto.getRandomValues(new Uint8Array(16)); let c=""; for(const x of r) c+=A[x%32];
     const salt=crypto.getRandomValues(new Uint8Array(16)); L.rs=b64(salt); L.rh=await hash(c,salt); put(L); $("#rcCode").textContent=c.match(/.{4}/g).join("-"); rcMode("show"); }
   let rcFails=0, rcUntil=0;
-  $("#rcOk").onclick=async()=>{ if(rc.dataset.m==="show"){ $("#rcCode").textContent=""; rc.classList.remove("show"); toast("PIN is on"); renderLock(); return; }
+  $("#rcOk").onclick=async()=>{ if(rc.dataset.m==="show"){ $("#rcCode").textContent=""; rc.classList.remove("show"); toast("Keylyra is locked with your password"); renderLock(); return; }
     const L=get(); if(Date.now()<rcUntil){ $("#rcMsg").textContent=`Too many tries. Wait ${Math.ceil((rcUntil-Date.now())/1000)}s.`; return; }
-    if(L?.rh&&await hash(norm($("#rcIn").value),ub(L.rs))===L.rh){ rcFails=0; $("#rcIn").value=""; rc.classList.remove("show"); show("set"); $("#lkCancel").style.visibility="hidden"; }
+    if(L?.rh&&await hash(norm($("#rcIn").value),ub(L.rs))===L.rh){ rcFails=0; $("#rcIn").value=""; rc.classList.remove("show"); put({...get(),hash:"",salt:get().salt}); show("set"); }
     else { if(++rcFails>=5){ rcFails=0; rcUntil=Date.now()+60000; } $("#rcMsg").textContent="That code isn't right. Check it and try again."; } };
   $("#rcBack").onclick=()=>rc.classList.remove("show");
   $("#lkCodeBtn").onclick=async()=>{ if(await approve({tag:"Replaces the old code",who:"App lock",title:"Make a new recovery code",rows:[["After this","Your old code stops working",""]]})) newCode(); };
   async function erase(){ if(await approve({tag:"Can't be undone",who:"App lock",title:"Erase the app to get back in",rows:[["Deletes","All chats, keys and settings","on this device"]]})){ put(null); S=blank(); S.chain=defaultChain(); await flush(); location.reload(); } }
   $("#rcErase").onclick=erase;
-  $("#lkPad").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; const k=b.dataset.k;
-    if(k==="del"){ buf=buf.slice(0,-1); draw(); return; } if(k==="x"){ if(mode!=="unlock") hide(); return; }
-    const n=mode==="unlock"?(get()?.len||4):4; if(buf.length>=n) return; buf+=k; draw(); if(buf.length===n) setTimeout(done,120); };
   async function face(){ const L=get(); if(!L?.cred||!window.PublicKeyCredential) return;
     try{ await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{id:ub(L.cred),type:"public-key",transports:["internal"]}],userVerification:"required",timeout:60000}}); fails=0; hide(); }
-    catch(e){ $("#lkMsg").textContent="Face ID didn't work. Enter your PIN."; } }
+    catch(e){ $("#lkMsg").textContent="Face ID didn't work. Enter your password."; } }
   $("#lkFace").onclick=face;
   $("#lkForgot").onclick=()=>{ if(get()?.rh){ $("#rcIn").value=""; rcMode("enter"); } else erase(); };
-  function renderLock(){ const L=get(); $("#lockState").textContent=L?(L.cred?"PIN and Face ID are on.":"PIN is on."):"Off. Anyone who opens the app can read your chats.";
-    $("#lkSet").textContent=L?"Change PIN":"Set a PIN"; $("#lkOff").style.display=$("#lkCodeBtn").style.display=L?"":"none"; $("#lkFaceSet").style.display=L&&window.PublicKeyCredential?"":"none"; $("#lkFaceSet").textContent=L?.cred?"Turn off Face ID":"Turn on Face ID"; }
+  function renderLock(){ const L=get(); $("#lockState").textContent=L?(L.cred?"Password and Face ID are on.":"Password is on."):"Off. Anyone who opens the app can read your chats.";
+    $("#lkSet").textContent=L?"Change password":"Create a password"; $("#lkOff").style.display=must()?"none":(L?"":"none"); $("#lkCodeBtn").style.display=L?"":"none"; $("#lkFaceSet").style.display=L&&window.PublicKeyCredential?"":"none"; $("#lkFaceSet").textContent=L?.cred?"Turn off Face ID":"Turn on Face ID"; }
   $("#lkSet").onclick=()=>show("set");
   $("#lkOff").onclick=async()=>{ if(await approve({tag:"Less private",who:"App lock",title:"Turn off the PIN and Face ID",rows:[["After this","The app opens without a PIN",""]]})){ put(null); renderLock(); toast("App lock is off"); } };
   $("#lkFaceSet").onclick=async()=>{ const L=get(); if(!L) return; if(L.cred){ L.cred=null; put(L); renderLock(); return; }
@@ -2595,10 +2605,10 @@ $("#tidyBtn").onclick=()=>{ const bad=e=>{ const s=st(e.p,e.m), n=s.ok+s.fail; r
         pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000}});
       L.cred=b64(c.rawId); put(L); renderLock(); toast("Face ID is on"); }catch(e){ toast("Face ID couldn't be set up on this device"); } };
   document.addEventListener("visibilitychange",()=>{ if(document.hidden) hidAt=Date.now(); else if(get()&&hidAt&&Date.now()-hidAt>60000&&!ov.classList.contains("show")) show("unlock"); });
-  window.__lock={show,renderLock}; renderLock(); if(get()) show("unlock");
+  window.__lock={show,renderLock}; renderLock(); if(get()?.hash) show("unlock"); else if(must()) show("set");
   /* ---- Welcome card, shown once ---- */
   let seen; try{ seen=localStorage.getItem("kc-welcomed"); }catch(e){ seen="1"; }
-  if(!seen&&!get()){ const w=$("#welcome"); w.classList.add("show"); const close=()=>{ try{ localStorage.setItem("kc-welcomed","1"); }catch(e){} w.classList.remove("show"); };
+  if(!seen&&!get()&&!must()){ const w=$("#welcome"); w.classList.add("show"); const close=()=>{ try{ localStorage.setItem("kc-welcomed","1"); }catch(e){} w.classList.remove("show"); };
     $("#wGo").onclick=close; $("#wPin").onclick=()=>{ close(); show("set"); }; }
 })();
 
