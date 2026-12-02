@@ -337,7 +337,12 @@ const assert = require("node:assert/strict");
   await page.evaluate(()=>document.getElementById("kcCentresNav").click()); // opened from Settings now
   assert.ok(await page.getByRole("heading",{name:"Centres"}).isVisible());
   const tiles = page.locator("#kcCentres .kc-centre");
-  assert.equal(await tiles.count(),10,"expected ten Centres");
+  assert.equal(await tiles.count(),11,"expected eleven Centres");
+  // Devices is the eleventh, and its tile has to name the limit it works under:
+  // a person reading only this tile must learn that a link is same-Wi-Fi.
+  const devicesTile = page.locator("#kcCentres .kc-centre",{hasText:"Devices"});
+  assert.equal(await devicesTile.count(),1,"expected a Devices centre");
+  assert.match(await devicesTile.innerText(),/same Wi-Fi/,"Devices tile must state the same-Wi-Fi limit");
   // Every tile carries a status word and a non-empty explanation.
   const states = await page.evaluate(()=>[...document.querySelectorAll("#kcCentres .kc-centre")].map(el=>({
     n: el.getAttribute("data-centre"),
@@ -379,7 +384,7 @@ const assert = require("node:assert/strict");
     const opened = await page.evaluate(()=>{
       const hub=document.querySelector("#kcCentres");
       const hubOpen = !!hub && hub.classList.contains("show");
-      const anyOpen = ["#settings","#kcResourceCentre","#kcCreateHub","#kcLocalAI"].some(sel=>{
+      const anyOpen = ["#settings","#kcResourceCentre","#kcCreateHub","#kcLocalAI","#kcDevices"].some(sel=>{
         const el=document.querySelector(sel);
         return !!el && (el.classList.contains("show")||getComputedStyle(el).display!=="none");
       });

@@ -22,6 +22,8 @@ jobs:
           npx playwright install chromium
       - name: Router and file-builder tests
         run: node .github/kc-tools-test.cjs
+      - name: Device linking tests
+        run: node .github/devices-test.cjs
       - name: Exercise app in desktop and mobile viewports
         run: |
           python3 -m http.server 8765 > /tmp/keychat-server.log 2>&1 &

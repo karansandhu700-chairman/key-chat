@@ -31,6 +31,7 @@ try{ if(location.hash==="#owner"){ localStorage.setItem("kc-owner","1"); history
 const OWNER=(()=>{try{return localStorage.getItem("kc-owner")==="1"}catch(_){return false}})();
 const SV=d=>`<i class="sic"><svg viewBox="0 0 24 24">${d}</svg></i>`;
 const ICONS={"Models":SV('<path d="M4 7h16M4 12h16M4 17h10"/>'),"Deep thinking":SV('<path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3zM10 20h4"/>'),"Speed":SV('<path d="M13 3 4 14h7l-1 7 9-11h-7z"/>'),"Key Chat model":SV('<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'),
+ "Devices":SV('<rect x="2" y="5" width="13" height="9" rx="1.5"/><path d="M2 17h13"/><rect x="17" y="8" width="5" height="11" rx="1.5"/>'),
  "Research":SV('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),"Skill catalogue":SV('<path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z"/>'),"Earn (owner only)":SV('<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'),
  "Plans":SV('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>'),"What Key Chat can do":SV('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>')};
 const ROWS=[
@@ -40,6 +41,7 @@ const ROWS=[
    (K.toast||window.toast||alert)(say); document.querySelectorAll("[data-deepst]").forEach(e=>e.textContent=K.S.deep[0].toUpperCase()+K.S.deep.slice(1)); }],
  ["Speed",()=>{ const b=$("#routeBtn"); if(b&&b.onclick) b.onclick(); }],
  ["Key Chat model",()=>{ window.KeyChatLocalAI?.open?.(); }],
+ ["Devices",()=>{ window.KeyChatDevicesUI?.open?.(); }],
  ["Research",()=>$("#platinumNav")?.click()],
  ["Skill catalogue",()=>$("#kcSkillsNav")?.click()],
  ...(OWNER?[["Earn (owner only)",()=>$("#earnNav")?.click()]]:[]),

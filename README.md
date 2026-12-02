@@ -64,6 +64,31 @@ Also included: voice in and voice out, a coding studio with per-file diffs and
 preview, document reading (PDF, DOCX, CSV, text), and an offers and invoices
 desk for freelance work.
 
+## Your devices, linked to each other
+
+Settings → Devices links your phone, tablet and computer so text, files, a whole
+chat or your provider keys can move between them.
+
+There is **no sync server and no account**. A link is a direct browser-to-browser
+connection, so nothing in the middle ever holds your chats or your keys. Key Chat
+configures **no STUN and no TURN server either** — most apps use those to find
+your public address and to relay when that fails, which means two more servers
+learn that your devices talk and when. Key Chat asks for neither.
+
+The honest cost of that choice: **both devices must be on the same Wi-Fi**, with
+Key Chat open on each. There is no way around it, because there is nothing in the
+middle to route through.
+
+Linking is one code copied across and one copied back — two pastes, the way
+Syncthing and KDE Connect pair. Both devices then show the same six characters,
+taken from the connection's own DTLS fingerprint; if they match, you linked the
+device you meant to and the channel is encrypted end to end.
+
+**Nothing crosses a link until you turn it on,** per device and per kind: text,
+chats, files and API keys are four separate switches, all off to begin with. The
+receiving device enforces its own switches, so a device cannot send you something
+you never agreed to accept. Keys stay off until you say otherwise.
+
 ## What it does not do
 
 Stated plainly, because a tool that pretends is worse than one that is honest.
@@ -76,6 +101,13 @@ Stated plainly, because a tool that pretends is worse than one that is honest.
   instead and tells you why.
 - **It is not a scheduler.** A browser page cannot reliably run work while
   closed.
+- **It cannot link devices across the internet.** Devices works on one Wi-Fi
+  network only, because it uses no relay. Two devices in different places cannot
+  reach each other, and no setting changes that.
+- **It cannot control smart-home devices.** Lights, TVs and plugs speak Matter,
+  Thread, Zigbee and Bluetooth, and a browser has an API for none of them — iOS
+  Safari does not implement Web Bluetooth at all. "Devices" here means your own
+  phones and computers, not your home.
 
 ## Getting a key
 
@@ -98,8 +130,11 @@ Then open <http://localhost:8765>.
 Tests:
 
 ```bash
-node .github/kc-tools-test.cjs      # router and file builders, 90 assertions
+node .github/kc-tools-test.cjs      # router and file builders, 99 assertions
+node .github/devices-test.cjs       # device linking, 50 assertions, serves itself
 node .github/keychat-check.cjs      # browser checks, needs a server on 8765
 ```
 
-Both run in CI on every pull request.
+All three run in CI on every pull request. `devices-test.cjs` opens two real
+browser pages, pairs them over WebRTC and sends a 200 KB file between them, so a
+pass means a link genuinely formed rather than that a mock was satisfied.

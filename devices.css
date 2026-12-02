@@ -1,0 +1,83 @@
+/* KEY CHAT Devices surface. Uses the app's own variables so it follows the
+   light, dark and platinum themes without a second set of colours. */
+
+#kcDevices .bd{padding-bottom:28px}
+
+/* ---- the explanation at the top: a link is same-Wi-Fi only, and that is a
+        choice rather than a defect, so it is stated where it is relevant ---- */
+.kcd-note{margin:4px 0 18px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;
+ background:var(--code);color:var(--muted);font-size:14px;line-height:1.5}
+.kcd-note b{color:var(--text);font-weight:600}
+
+/* ---- this device ---- */
+.kcd-self{display:flex;align-items:center;gap:12px;margin:0 0 20px}
+.kcd-self input{flex:1;min-width:0;background:var(--code);color:var(--text);
+ border:1px solid var(--line);border-radius:12px;padding:11px 13px;font:inherit;font-size:16px}
+.kcd-self input:focus{outline:none;border-color:var(--accent)}
+
+/* ---- one device in the list ---- */
+.kcd-dev{border:1px solid var(--line);border-radius:16px;margin-bottom:12px;overflow:hidden;background:var(--panel)}
+.kcd-head{display:flex;align-items:center;gap:11px;width:100%;padding:14px;background:none;border:0;
+ color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.kcd-head:hover{background:var(--hover)}
+.kcd-dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--muted)}
+.kcd-dot[data-s=connected]{background:#2fbf71}
+.kcd-dot[data-s=connecting]{background:#f0a03c}
+.kcd-dot[data-s=failed]{background:#e2574c}
+.kcd-name{flex:1;min-width:0;font-size:16px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kcd-state{font-size:13px;color:var(--muted);flex:none}
+.kcd-chev{width:16px;height:16px;flex:none;color:var(--muted);transition:transform .15s}
+.kcd-dev[data-open] .kcd-chev{transform:rotate(90deg)}
+
+.kcd-body{display:none;padding:0 14px 14px;border-top:1px solid var(--line)}
+.kcd-dev[data-open] .kcd-body{display:block}
+
+.kcd-sub{font-size:13px;color:var(--muted);margin:12px 0 6px}
+.kcd-print{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;color:var(--text)}
+
+/* ---- what may cross the link: off unless turned on, one device at a time ---- */
+.kcd-grant{display:flex;align-items:center;gap:12px;padding:11px 0;font-size:15px;cursor:pointer}
+.kcd-grant+.kcd-grant{border-top:1px solid var(--line)}
+.kcd-grant span{flex:1;min-width:0}
+.kcd-grant em{display:block;font-style:normal;font-size:13px;color:var(--muted);margin-top:2px}
+.kcd-grant input{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+/* API keys are the one thing here worth money, so the row says so in its own colour */
+.kcd-grant[data-kind=keys] em{color:#e2574c}
+
+.kcd-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.kcd-btn{padding:10px 14px;border-radius:11px;border:1px solid var(--line);background:var(--code);
+ color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+.kcd-btn:hover{background:var(--hover)}
+.kcd-btn.pri{background:var(--accent);color:var(--accentText);border-color:transparent}
+.kcd-btn.bad{color:#e2574c}
+.kcd-btn:disabled{opacity:.45;cursor:default}
+
+/* ---- pairing ---- */
+.kcd-step{font-size:15px;line-height:1.55;color:var(--text);margin:0 0 14px}
+.kcd-step b{font-weight:600}
+.kcd-code{width:100%;box-sizing:border-box;height:104px;resize:none;background:var(--code);color:var(--text);
+ border:1px solid var(--line);border-radius:13px;padding:11px 13px;
+ font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.45;word-break:break-all}
+.kcd-code:focus{outline:none;border-color:var(--accent)}
+.kcd-safety{text-align:center;margin:16px 0;padding:14px;border:1px dashed var(--line);border-radius:14px}
+.kcd-safety .big{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+ font-size:30px;letter-spacing:.14em;color:var(--text);margin-bottom:5px}
+.kcd-safety .lbl{font-size:13px;color:var(--muted)}
+.kcd-err{color:#e2574c;font-size:14px;margin:10px 0 0;min-height:1.2em}
+
+/* ---- things that arrived ---- */
+.kcd-inbox:empty{display:none}
+.kcd-item{border:1px solid var(--line);border-radius:13px;padding:12px;margin-bottom:9px;background:var(--panel)}
+.kcd-item .from{font-size:12px;color:var(--muted);margin-bottom:5px}
+.kcd-item .txt{font-size:15px;color:var(--text);white-space:pre-wrap;word-break:break-word;max-height:150px;overflow:auto}
+.kcd-item a{color:var(--accent)}
+
+.kcd-prog{height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:9px}
+.kcd-prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .12s}
+
+.kcd-empty{text-align:center;color:var(--muted);font-size:15px;padding:26px 10px;line-height:1.5;white-space:pre-line}
+
+@media (max-width:420px){
+ .kcd-safety .big{font-size:26px}
+ .kcd-acts .kcd-btn{flex:1;min-width:calc(50% - 4px);text-align:center}
+}
