@@ -37,6 +37,9 @@ function plan(text){
     if(new RegExp("^(?:plain |solid |simple )?"+k+"(?: colou?r| plain| solid)?$").test(target)) return {kind:"colour",colour:COLOURS[k],name:k};
   if(!target||/^(?:colou?r|plain|solid)$/.test(target)) for(const k of Object.keys(COLOURS).sort((a,b)=>b.length-a.length))
     if(new RegExp("\\b"+k+"\\b").test(t)) return {kind:"colour",colour:COLOURS[k],name:k};
+  /* "change background accordingly / nicely / to something better" names no scene: pick one that suits a portrait */
+  if(!target||/^(?:accordingly|nicely|better|properly|suitably|beautifully|something (?:nice|better|good)|whatever|as (?:needed|suitable)|suitable|nice|good|it|this|that)$/.test(target))
+    if(/\b(change|replace|swap|new|different|better)\b/.test(t)) return {kind:"scene",scene:"an elegant softly lit backdrop with warm golden bokeh lights",auto:true};
   if(target && target.length>1) return {kind:"scene",scene:target};
   return {kind:"remove",asked:true};
 }
@@ -64,6 +67,20 @@ async function cutout(src){
   return {base,person,W,H,share:cover/(px.length/(4*16))};
 }
 
+/* A backdrop painted on this phone, used when the image service is down. Colours follow the words. */
+const LOOKS=[[/beach|sea|ocean|coast/,["#8fd3f4","#f6e7c8"]],[/sunset|dusk|evening/,["#2b1e4a","#f08a4b"]],[/night|stars|city|neon/,["#0b1026","#2a3d7a"]],[/garden|forest|park|nature|tree|green/,["#1f4d2b","#a7d08c"]],[/snow|winter|ice/,["#dfe9f3","#ffffff"]],[/sky|cloud/,["#5aa0e6","#dcefff"]],[/wedding|party|celebration|bokeh|golden|warm|elegant/,["#3a2412","#d9a85b"]],[/studio|grey|gray|plain/,["#3c3f46","#a5a9b2"]]];
+function backdrop(ctx,W,H,words){
+  const [a,b]=(LOOKS.find(([re])=>re.test(words))||LOOKS[6])[1];
+  const g=ctx.createRadialGradient(W*0.5,H*0.35,Math.min(W,H)*0.1,W*0.5,H*0.5,Math.max(W,H)*0.8);
+  g.addColorStop(0,b); g.addColorStop(1,a); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  ctx.globalCompositeOperation="lighter";
+  for(let i=0;i<28;i++){ const r=Math.max(W,H)*(0.02+rnd()*0.06), x=rnd()*W, y=rnd()*H*0.75;
+    const bg=ctx.createRadialGradient(x,y,0,x,y,r); bg.addColorStop(0,"rgba(255,236,200,0.35)"); bg.addColorStop(1,"rgba(255,236,200,0)");
+    ctx.fillStyle=bg; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); }
+  ctx.globalCompositeOperation="source-over";
+}
+
 function drawCover(ctx,im,W,H){ const r=Math.max(W/im.width,H/im.height), w=im.width*r, h=im.height*r; ctx.drawImage(im,(W-w)/2,(H-h)/2,w,h); }
 
 async function run(src,text,opts={}){
@@ -77,11 +94,12 @@ async function run(src,text,opts={}){
   else if(p.kind==="colour"){ x.fillStyle=p.colour; x.fillRect(0,0,c.W,c.H); note=`Background changed to ${p.name}.`; }
   else if(p.kind==="blur"){ x.filter=`blur(${Math.round(Math.max(c.W,c.H)/90)}px)`; x.drawImage(c.base,0,0); x.filter="none"; note="Background blurred."; }
   else {
-    if(typeof opts.paint!=="function") throw new Error("painting a new scene needs an image model");
     opts.stage&&opts.stage("Painting the new background…");
-    const g=await opts.paint(`${p.scene}. Wide background scenery only, empty of people, photographic, natural light`);
-    drawCover(x,await loadImg(g.data),c.W,c.H); note=`Background changed to ${p.scene}.`;
-    out._meta=g.meta;
+    let g=null;
+    if(typeof opts.paint==="function"){ try{ g=await opts.paint(`${p.scene}. Wide background scenery only, empty of people, photographic, natural light`); }
+      catch(e){ if(e&&(e.name==="AbortError"||e.stopped)) throw e; g=null; } }
+    if(g){ drawCover(x,await loadImg(g.data),c.W,c.H); note=p.auto?"Background changed to a soft, warmly lit backdrop. Tell me a place if you want something specific, for example \"change background to a palace garden\".":`Background changed to ${p.scene}.`; out._meta=g.meta; }
+    else { backdrop(x,c.W,c.H,p.scene); note=(p.auto?"Background changed to a soft, warmly lit backdrop, made on this phone.":`The image service isn't answering, so I made a ${p.scene.split(" ").slice(0,4).join(" ")}-style backdrop on this phone instead.`)+" Ask again later for a fully painted scene."; out._meta={model:"On this phone",ms:0}; }
   }
   x.drawImage(c.person,0,0);
   return {data:out.toDataURL(mime,0.9),note,kind:p.kind,meta:out._meta||null};

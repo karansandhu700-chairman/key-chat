@@ -1637,7 +1637,7 @@ function msgHtml(m,i,last){
     return `<div class="msg user">${att?`<div class="atts">${att}</div>`:""}${m.content?`<div class="b">${esc(m.content)}</div>`:""}<div class="acts"><button data-copy="${i}" aria-label="Copy">${I.copy}</button><button data-edit="${i}" aria-label="Edit">${I.edit}</button></div></div>`;
   }
   let body;
-  if(m.error) body=`<div class="err">${esc(m.error)}</div>${m.fix==="key"?`<div class="fixit"><p>A free key of your own fixes this for good: it is yours alone, so nobody else can use it up. Key Chat never adds a charge on top of it &mdash; you pay the provider directly, or nothing at all on their free tier.</p><p class="fixit-h">Free, no card needed: <b>Groq</b>, <b>Google Gemini</b>, <b>Cerebras</b>.</p><button class="btn" data-settings type="button">Add a free key</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.trail&&m.trail.length?`<details class="trail" open><summary>What was tried</summary>${m.trail.map(t=>`<div>✗ ${esc(PROVIDERS[t.p]?.name||t.p)} · ${esc(t.m)} · ${esc(t.why||"")}</div>`).join("")}</details>`:""}`;
+  if(m.error) body=`<div class="err">${esc(m.error)}</div>${m.fix==="key"&&window.kcPhone&&!kcPhone.ready?`<div class="fixit"><p>The free shared servers are busy or blocking requests right now. <b>Key Chat's own model</b> runs on this phone with no server and no key, so it always answers: a one-time ${(kcPhone.SIZES[kcPhone.size]||{}).mb||1426} MB download, then it works offline.</p><button class="btn" data-phoneget type="button">Use Key Chat's own model</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.fix==="key"&&window.kcPhone?.ready?`<div class="fixit"><p>Key Chat's own model is on this phone. Try again and it will answer if the free servers are still busy.</p><button class="btn" data-regen type="button">Try again</button></div>`:""}${m.fix==="key"&&!window.kcPhone?`<div class="fixit"><p>A free key of your own fixes this for good: it is yours alone, so nobody else can use it up. Key Chat never adds a charge on top of it &mdash; you pay the provider directly, or nothing at all on their free tier.</p><p class="fixit-h">Free, no card needed: <b>Groq</b>, <b>Google Gemini</b>, <b>Cerebras</b>.</p><button class="btn" data-settings type="button">Add a free key</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.trail&&m.trail.length?`<details class="trail" open><summary>What was tried</summary>${m.trail.map(t=>`<div>✗ ${esc(PROVIDERS[t.p]?.name||t.p)} · ${esc(t.m)} · ${esc(t.why||"")}</div>`).join("")}</details>`:""}`;
   else if(m.image) body=`<img class="genimg" src="${m.image}" alt="${esc(m.prompt||"Generated image")}">${m.content?`<div class="b">${md(m.content)}</div>`:""}${metaHtml(m)}`;
   else if(m.file) body=`<div class="b">${md(m.content)}</div>${m.file.b64?`<button class="btn filedl" data-dl="${i}" type="button">Download ${esc(m.file.name)}</button>`:`<div class="muted">${esc(m.file.name)} was saved to your downloads.</div>`}${metaHtml(m)}`;
   else body=`<div class="b">${md(m.content)}</div>${metaHtml(m)}`;
@@ -2209,6 +2209,10 @@ document.addEventListener("click",async e=>{
   const ac=t.closest("[data-aschat]");
   if(ac){ if(busy) return; const c=curChat(); if(!c) return;
     const i=+ac.dataset.aschat; c.msgs.splice(i); answer(c,{tool:"chat"}); return; }
+  if(t.closest("[data-phoneget]")){ const b=t.closest("[data-phoneget]"); if(b.disabled||!window.kcPhone) return; b.disabled=true;
+    const off=kcPhone.on(st=>{ b.textContent=st.error?"Couldn't download: "+st.error:st.ready?"Ready":"Downloading "+(st.pct||0)+"%"; if(st.error){b.disabled=false;off();} });
+    kcPhone.load().then(()=>{ off(); const r=document.querySelector("[data-regen]"); if(r) r.click(); }).catch(()=>{});
+    return; }
   if(t.closest("[data-regen]")){ if(busy) return; const c=curChat(); if(!c) return; const last=c.msgs.at(-1); if(last?.role==="assistant") c.msgs.pop();
     const lastUser=[...c.msgs].reverse().find(m=>m.role==="user");
     /* regenerate with the tool that produced it, or the essay comes back */
@@ -2647,7 +2651,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
 
 <script>
 /* ===== v25 settings navigation and header model button ===== */
-(function(){ const KC_V="45", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
+(function(){ const KC_V="46", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
   const back={background:"general"};
   function go(p){ sh.dataset.page=p; sh.querySelectorAll(".spage").forEach(x=>x.classList.toggle("on",x.dataset.page===p)); $("#setTitle").textContent=T[p]||"Settings"; sh.querySelector(".bd").scrollTop=0; if(p==="home") sums(); }
   window.kcSettingsGo=go;
@@ -2906,7 +2910,7 @@ var homeGoal=false;
 <script src="premium-features.js?v=34-ui-fix"></script><script src="keychat-v28.js?v=1"></script>
 <script src="native.js?v=32"></script>
 <script src="local-ai.js?v=2"></script>
-<script src="photo-edit.js?v=1"></script>
+<script src="photo-edit.js?v=2"></script>
 <script src="centres.js?v=4"></script>
 <script src="earn.js?v=1"></script>
 <script src="plans.js?v=1"></script>
