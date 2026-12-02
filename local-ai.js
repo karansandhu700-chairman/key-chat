@@ -63,7 +63,7 @@
     quota==null?"Could not be measured.":fmt(quota)+" quota, "+fmt(usage)+" in use.");
   add("Storage kept", persisted?"pass":"warn",
     persisted?"This origin has persistent storage, so a stored model will not be evicted."
-             :"Not persistent yet. A phone may evict a stored model when space runs low; Key Chat can request persistence when you import one.");
+             :"Not persistent yet. A phone may evict a stored model when space runs low; Key AI can request persistence when you import one.");
 
   /* Origin private file system: where an imported model would be kept. */
   let opfs=false;

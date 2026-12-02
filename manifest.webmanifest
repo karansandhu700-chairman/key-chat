@@ -1,7 +1,7 @@
 {
-  "name": "KeyChat",
-  "short_name": "KeyChat",
-  "description": "KeyChat — personal multi-model AI workspace.",
+  "name": "Key AI",
+  "short_name": "Key AI",
+  "description": "Key AI — personal multi-model AI workspace.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

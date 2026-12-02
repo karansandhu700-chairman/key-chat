@@ -1,6 +1,6 @@
-/* Key Chat plans.
+/* Key AI plans.
 
-   Key Chat does not resell model usage: every user pays their own provider, or uses the free
+   Key AI does not resell model usage: every user pays their own provider, or uses the free
    no-key models. So there is no margin on tokens, and the money has to come from the app itself.
    That means a one-time licence for the software, and a small monthly charge only for the one
    thing that genuinely costs money every month — hosted sync and backup on the Worker.
@@ -104,7 +104,7 @@ function price(t){
 function held(t){ return t.id==="free"?!D.pro:(t.id==="pro"?D.pro:D.sync&&D.pro); }
 
 function render(){
-  let h=`<div class="pl-why"><b>Why there is no monthly fee for the models</b>Key Chat never resells model usage. You use the free models, or your own API key at the provider's own price, with nothing added on top. So the app is what you buy, not the tokens — the same way TypingMind sells a one-time licence and leaves the API bill to you.</div>`;
+  let h=`<div class="pl-why"><b>Why there is no monthly fee for the models</b>Key AI never resells model usage. You use the free models, or your own API key at the provider's own price, with nothing added on top. So the app is what you buy, not the tokens — the same way TypingMind sells a one-time licence and leaves the API bill to you.</div>`;
   h+=`<div class="pl-test"><b>Not live yet.</b> Nothing is charged, and the licence is recorded only on this phone.</div>`;
   h+=`<div class="pl-seg">${["USD","INR"].map(c=>`<button data-cur="${c}" class="${D.cur===c?"on":""}">${c}</button>`).join("")}</div>`;
   h+=`<div class="pl-use"><div><b>${usedToday("msgs")}</b><span>messages today</span></div>

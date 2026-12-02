@@ -1,4 +1,4 @@
-/* Key Chat v29: local file engine. No network requests. */
+/* Key AI v29: local file engine. No network requests. */
 (function(g){
 "use strict";
 const enc=new TextEncoder(), dec=new TextDecoder(), bytes=x=>typeof x==="string"?enc.encode(x):x;

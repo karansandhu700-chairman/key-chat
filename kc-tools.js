@@ -1,4 +1,4 @@
-/* Key Chat tools — what the chat models cannot do themselves.
+/* Key AI tools — what the chat models cannot do themselves.
    No dependencies and no network: everything here is built in the browser.
    Exposed as window.KCTools, and as module.exports so it can be tested in node. */
 (function (root) {
@@ -176,7 +176,7 @@
     let x = `xref\n0 ${n}\n0000000000 65535 f \n`;
     for (let i = 1; i < n; i++) x += String(offsets[i] || 0).padStart(10, "0") + " 00000 n \n";
     push(x);
-    push(`trailer\n<< /Size ${n} /Root 1 0 R /Info << /Title (${pdfEscape(title)}) /Producer (Key Chat) >> >>\nstartxref\n${xref}\n%%EOF\n`);
+    push(`trailer\n<< /Size ${n} /Root 1 0 R /Info << /Title (${pdfEscape(title)}) /Producer (Key AI) >> >>\nstartxref\n${xref}\n%%EOF\n`);
 
     const out = new Uint8Array(len);
     let p = 0;

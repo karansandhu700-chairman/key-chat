@@ -81,7 +81,7 @@ could not see the code. Only QR codes and embeddings were confirmed absent.
 
 That check was ten greps, not an audit. Before planning a roadmap from that
 table, verify each row against a function and a line number. Treat the research
-file's "Key Chat today" column as unreliable.
+file's "Key AI today" column as unreliable.
 
 ## 6. Revenue, tax and outreach
 

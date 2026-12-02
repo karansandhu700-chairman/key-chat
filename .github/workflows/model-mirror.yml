@@ -1,8 +1,8 @@
-name: Copy Key Chat models into GitHub Releases
+name: Copy Key AI models into GitHub Releases
 
 # Runs when models/mirror.json changes, or by hand. For each model it downloads
 # the files from huggingface.co/mlc-ai and attaches them to a release tagged
-# model-<name>, so Key Chat can download its own model from this repository.
+# model-<name>, so Key AI can download its own model from this repository.
 on:
   push:
     branches: [main]
@@ -27,7 +27,7 @@ jobs:
             tag="model-$m"
             want=$(curl -fsSL "https://huggingface.co/api/models/mlc-ai/$m" | python3 -c "import json,sys;print('\n'.join(s['rfilename'] for s in json.load(sys.stdin)['siblings'] if s['rfilename'] not in ('.gitattributes',)))")
             if ! gh release view "$tag" >/dev/null 2>&1; then
-              gh release create "$tag" --title "Key Chat model: $m" --notes "Copied unchanged from https://huggingface.co/mlc-ai/$m (Apache-2.0). Served to Key Chat so the phone downloads its model from this repository."
+              gh release create "$tag" --title "Key AI model: $m" --notes "Copied unchanged from https://huggingface.co/mlc-ai/$m (Apache-2.0). Served to Key AI so the phone downloads its model from this repository."
             fi
             have=$(gh release view "$tag" --json assets -q '.assets[].name' || true)
             dir=$(mktemp -d)

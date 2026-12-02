@@ -79,7 +79,7 @@ add_lib(ls,"Security checklist",[(f"{SRC}/{ls}/CHECKLIST.md","personal-security-
 cx="composio-community_awesome-codex-skills"
 for p in sorted(glob.glob(f"{SRC}/{cx}/**/SKILL.md",recursive=True)):
     rel=os.path.relpath(p,f"{SRC}/{cx}"); k=p.split("/")[-2]
-    skills.append({"id":"cx-"+rel.replace("/","-")[:-9],"name":k.replace("-"," ").title(),"kind":"skill","category":"Codex skills","summary":"Codex skill from composio-community/awesome-codex-skills ("+os.path.dirname(rel)+"). No licence file: Key Chat fetches it from GitHub when you add it, for your own use.","source":"composio-community","repository":f"https://github.com/composio-community/awesome-codex-skills/blob/HEAD/{rel}","risk":"review-required","ghFile":f"composio-community/awesome-codex-skills/{rel}"})
+    skills.append({"id":"cx-"+rel.replace("/","-")[:-9],"name":k.replace("-"," ").title(),"kind":"skill","category":"Codex skills","summary":"Codex skill from composio-community/awesome-codex-skills ("+os.path.dirname(rel)+"). No licence file: Key AI fetches it from GitHub when you add it, for your own use.","source":"composio-community","repository":f"https://github.com/composio-community/awesome-codex-skills/blob/HEAD/{rel}","risk":"review-required","ghFile":f"composio-community/awesome-codex-skills/{rel}"})
 # ---- links from all 48 lists
 LABEL={}
 links=[]; seen=set()
@@ -124,7 +124,7 @@ for d in sorted(meta):
             links.append(it); n+=1
     LABEL[repo]={"label":label,"links":n,"licence":L,"updated":meta[d]["date"]}
 
-json.dump({"schemaVersion":1,"name":"Key Chat skill library","updated":"2026-12-02","note":"Skill, agent, rule and checklist texts copied into Key Chat from openly licensed lists (MIT, CC0, CC BY). Each keeps its licence. Codex skills have no licence file, so only their names are listed and the text is fetched from GitHub when you add one.","items":skills},open(OUT+"/lib-index.json","w"),separators=(",",":"))
+json.dump({"schemaVersion":1,"name":"Key AI skill library","updated":"2026-12-02","note":"Skill, agent, rule and checklist texts copied into Key AI from openly licensed lists (MIT, CC0, CC BY). Each keeps its licence. Codex skills have no licence file, so only their names are listed and the text is fetched from GitHub when you add one.","items":skills},open(OUT+"/lib-index.json","w"),separators=(",",":"))
 json.dump({"schemaVersion":1,"name":"Awesome lists directory","updated":"2026-12-02","note":"Links from 48 lists Karan chose. Descriptions are kept only where the list's licence allows reuse; otherwise just the name and link.","lists":LABEL,"items":links},open(OUT+"/awesome.json","w"),separators=(",",":"))
 print("skills",len(skills),"links",len(links))
 for r,v in LABEL.items(): print(f"  {v['links']:5} {r} [{v['licence']}] {v['updated']}")

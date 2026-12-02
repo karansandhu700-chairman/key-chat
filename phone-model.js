@@ -1,6 +1,6 @@
-/* KEY CHAT model: Key Chat's own model, running on this phone.
+/* KEY CHAT model: Key AI's own model, running on this phone.
    The weights (Qwen3-0.6B, Apache-2.0, by the Qwen team) and the WebGPU runtime
-   (WebLLM, Apache-2.0, by MLC) are served from Key Chat's own site. After the
+   (WebLLM, Apache-2.0, by MLC) are served from Key AI's own site. After the
    one-time download the model runs offline and no conversation leaves the phone.
    It answers at a same-origin address, so the normal router can use it like any
    other model, and local-only mode never blocks it. */
@@ -24,7 +24,7 @@ const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Macintosh/.test(navigato
 const DEF=IOS?"Light":"Coder", DOWN={Max:"Coder",Coder:"Light"};
 const sizeOf=()=>{try{const v=localStorage.getItem(PICK);return SIZES[v]?v:DEF}catch(_){return DEF}};
 let SIZE=sizeOf();
-/* Model files are downloaded from Key Chat's own GitHub Releases (tag model-<name>), copied there by
+/* Model files are downloaded from Key AI's own GitHub Releases (tag model-<name>), copied there by
    .github/workflows/model-mirror.yml. If the phone's browser refuses GitHub's download links, the same
    files come from huggingface.co/mlc-ai instead. The engine asks for a same-origin address and the
    fetch wrapper below picks the source; IndexedDB storage is used so every request passes through it. */
@@ -44,7 +44,7 @@ let appConfig=cfg(SIZE);
 let crashed=null; try{ crashed=localStorage.getItem(TRYING); localStorage.removeItem(TRYING); if(crashed&&DOWN[crashed]&&SIZE===crashed){ SIZE=DOWN[crashed]; appConfig=cfg(SIZE); localStorage.setItem(PICK,SIZE); } }catch(_){}
 
 const listeners=new Set();
-const state={ready:(()=>{try{return localStorage.getItem(FLAG)===SIZE}catch(_){return false}})(),loading:false,pct:0,text:"",error:crashed?(crashed!==SIZE?`Key Chat closed while the ${crashed} model was running, which means this phone ran out of memory for it. Switched to ${SIZE} (${SIZES[SIZE].label}); tap Download to get it.`:`Key Chat closed while the ${crashed} model was running, which usually means this phone ran out of memory. Close other apps and try again.`):"",busy:false};
+const state={ready:(()=>{try{return localStorage.getItem(FLAG)===SIZE}catch(_){return false}})(),loading:false,pct:0,text:"",error:crashed?(crashed!==SIZE?`Key AI closed while the ${crashed} model was running, which means this phone ran out of memory for it. Switched to ${SIZE} (${SIZES[SIZE].label}); tap Download to get it.`:`Key AI closed while the ${crashed} model was running, which usually means this phone ran out of memory. Close other apps and try again.`):"",busy:false};
 const emit=()=>listeners.forEach(f=>{try{f(state)}catch(_){}});
 let lib=null, engP=null;
 const W=()=>lib||(lib=import(VENDOR+"webllm/web-llm.js"));
@@ -56,7 +56,7 @@ function load(){
     if(!("gpu" in navigator)) throw new Error("this browser has no WebGPU. On iPhone it needs iOS 26 or later");
     const ad=await navigator.gpu.requestAdapter();
     if(!ad) throw new Error("WebGPU is switched off in this browser. On iPhone: Settings › Apps › Safari › Advanced › Feature Flags › WebGPU on");
-    if(!ad.features.has("shader-f16")) throw new Error("this browser's WebGPU can't do 16-bit maths (shader-f16), which Key Chat's model needs. Update the phone, or use Chrome on a computer");
+    if(!ad.features.has("shader-f16")) throw new Error("this browser's WebGPU can't do 16-bit maths (shader-f16), which Key AI's model needs. Update the phone, or use Chrome on a computer");
     if(IOS&&SIZE!=="Light"&&(ad.limits?.maxBufferSize||0)<(1<<30)){ SIZE="Light"; appConfig=cfg(SIZE); try{localStorage.setItem(PICK,SIZE)}catch(_){}; state.text="Using Light: this iPhone allows less memory per block than the bigger sizes need"; emit(); }
     const L=await W();
     window.__kcModelDownload=true; try{localStorage.setItem(TRYING,SIZE)}catch(_){}
@@ -104,19 +104,19 @@ const json=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{"Cont
 async function serve(path,init){
   if(path==="models") return json({object:"list",data:state.ready?[{id:MODEL_ID,object:"model",owned_by:"keychat"}]:[]});
   if(path!=="chat/completions") return json({error:{message:"not found"}},404);
-  if(!state.ready&&!engP) return json({error:{message:"The Key Chat model is not downloaded on this phone yet. Open Local AI to download it."}},503);
-  if(Date.now()<coolUntil) return json({error:{message:"The Key Chat model stopped a moment ago and is resting for two minutes."}},503);
-  if(state.busy) return json({error:{message:"The Key Chat model is answering another message."}},429);
+  if(!state.ready&&!engP) return json({error:{message:"The Key AI model is not downloaded on this phone yet. Open Local AI to download it."}},503);
+  if(Date.now()<coolUntil) return json({error:{message:"The Key AI model stopped a moment ago and is resting for two minutes."}},503);
+  if(state.busy) return json({error:{message:"The Key AI model is answering another message."}},429);
   let body={}; try{ body=JSON.parse(init&&init.body||"{}"); }catch(_){}
-  let eng; try{ eng=await load(); }catch(e){ return json({error:{message:"The Key Chat model could not start: "+e.message}},503); }
+  let eng; try{ eng=await load(); }catch(e){ return json({error:{message:"The Key AI model could not start: "+e.message}},503); }
   const req={messages:clean(body.messages||[]),temperature:body.temperature??0.6,max_tokens:Math.min(body.max_tokens||1024,1500),extra_body:{enable_thinking:false}};
   const signal=init&&init.signal;
   state.busy=true; try{localStorage.setItem(TRYING,SIZE)}catch(_){}   /* a reload while answering also means too big */
   const done=()=>{state.busy=false; try{localStorage.removeItem(TRYING)}catch(_){} };
   if(signal) signal.addEventListener("abort",()=>{try{eng.interruptGenerate()}catch(_){}} ,{once:true});
   if(!body.stream){
-    try{ const r=await eng.chat.completions.create({...req,stream:false}); r.model="Key Chat "+SIZE; return json(r); }
-    catch(e){ if(dead(e)) reset(); return json({error:{message:"The Key Chat model stopped: "+e.message}},503); } finally{ done(); }
+    try{ const r=await eng.chat.completions.create({...req,stream:false}); r.model="Key AI "+SIZE; return json(r); }
+    catch(e){ if(dead(e)) reset(); return json({error:{message:"The Key AI model stopped: "+e.message}},503); } finally{ done(); }
   }
   const enc=new TextEncoder();
   const stream=new ReadableStream({async start(ctl){
@@ -124,12 +124,12 @@ async function serve(path,init){
     const send=t=>{ if(!closed) try{ctl.enqueue(enc.encode(t))}catch(_){} };
     const end=()=>{ if(closed) return; closed=true; clearInterval(dog); done(); try{ctl.close()}catch(_){} };
     /* watchdog: a stuck GPU must not freeze the chat; after 90 s with no words, give up so other models can answer */
-    const dog=setInterval(()=>{ if(Date.now()-last>90000){ try{eng.interruptGenerate()}catch(_){} reset(); send("data: "+JSON.stringify({error:{message:"The Key Chat model stopped responding."}})+"\n\n"); end(); } },5000);
+    const dog=setInterval(()=>{ if(Date.now()-last>90000){ try{eng.interruptGenerate()}catch(_){} reset(); send("data: "+JSON.stringify({error:{message:"The Key AI model stopped responding."}})+"\n\n"); end(); } },5000);
     try{
       const chunks=await eng.chat.completions.create({...req,stream:true,stream_options:{include_usage:true}});
-      for await(const ch of chunks){ if(closed) break; last=Date.now(); ch.model="Key Chat "+SIZE; send("data: "+JSON.stringify(ch)+"\n\n"); if(signal&&signal.aborted) break; }
+      for await(const ch of chunks){ if(closed) break; last=Date.now(); ch.model="Key AI "+SIZE; send("data: "+JSON.stringify(ch)+"\n\n"); if(signal&&signal.aborted) break; }
       send("data: [DONE]\n\n");
-    }catch(e){ if(dead(e)) reset(); send("data: "+JSON.stringify({error:{message:"The Key Chat model stopped: "+e.message}})+"\n\n"); }
+    }catch(e){ if(dead(e)) reset(); send("data: "+JSON.stringify({error:{message:"The Key AI model stopped: "+e.message}})+"\n\n"); }
     finally{ end(); }
   }});
   return new Response(stream,{status:200,headers:{"Content-Type":"text/event-stream"}});
@@ -192,8 +192,8 @@ function section(){
   const draw=()=>{
     const s=state, z=SIZES[SIZE];
     const status=s.loading?(s.ready?"Starting…":`Downloading… ${s.pct}%`):s.ready?"Downloaded. Works offline.":"Not downloaded";
-    box.innerHTML=`<h3>Key Chat model</h3>
-      <p>Key Chat's own model, running on this phone. No provider, no key, and your chats never leave the phone.</p>
+    box.innerHTML=`<h3>Key AI model</h3>
+      <p>Key AI's own model, running on this phone. No provider, no key, and your chats never leave the phone.</p>
       <div class="kc-phone-sizes" role="radiogroup" aria-label="Model size">${Object.keys(SIZES).map(k=>`<button type="button" role="radio" aria-checked="${k===SIZE}" class="kc-sz${k===SIZE?" on":""}" data-sz="${k}"${s.loading?" disabled":""}><b>${k}</b><small>${(SIZES[k].mb/1000).toFixed(SIZES[k].mb<1000?2:1)} GB</small></button>`).join("")}</div>
       <p class="kc-phone-note">${esc(z.note)} Needs about ${z.mem} GB of memory while running.</p>
       <p class="kc-phone-st"><b>${status}</b>${s.loading&&s.text?`<br><small>${esc(s.text)}</small>`:""}${s.error?`<br><span class="kc-phone-err">${esc(s.error)}</span>`:""}</p>
@@ -203,14 +203,14 @@ function section(){
       <div class="kc-speed"><b>Big-model test</b><p>Running models of 35B and more on a phone means reading the needed parts from storage for every word. This measures how fast this phone can do that. It writes 128 MB, reads it back, then deletes it.</p>
       ${speed?speed.ok?`<p><b>Read ${speed.read} MB/s · write ${speed.write} MB/s.</b> A 35B model needs about 260 MB per word, so this phone could manage roughly ${(speed.read/260).toFixed(1)} words per second from storage alone (estimate, before caching).</p>`:`<p class="kc-phone-err">The test could not run: ${esc(speed.error)}</p>`:""}
       <button class="btn ghost" data-ph="speed"${speed===0?" disabled":""}>${speed===0?"Testing…":"Test storage speed"}</button></div>
-      <p class="hint">Use Wi-Fi. The model is downloaded once from Key Chat's own GitHub storage${state.source?` (this time: ${esc(state.source)})`:""}; after that it runs offline. "Used first" answers with this model before any cloud model; local-only mode uses nothing else. Needs iOS 26 or later. Model: ${esc(z.by)}, Apache-2.0.</p>`;
+      <p class="hint">Use Wi-Fi. The model is downloaded once from Key AI's own GitHub storage${state.source?` (this time: ${esc(state.source)})`:""}; after that it runs offline. "Used first" answers with this model before any cloud model; local-only mode uses nothing else. Needs iOS 26 or later. Model: ${esc(z.by)}, Apache-2.0.</p>`;
   };
   box.addEventListener("click",async e=>{
     const z=e.target.closest("[data-sz]"); if(z){ await setSize(z.dataset.sz); return; }
     const b=e.target.closest("[data-ph]"); if(!b) return;
     if(b.dataset.ph==="get") load().catch(()=>{});
     if(b.dataset.ph==="speed"){ speed=0; draw(); speed=await speedTest(); draw(); }
-    if(b.dataset.ph==="del"){ if(confirm(`Delete the Key Chat ${SIZE} model from this phone? You can download it again later.`)) await remove(); }
+    if(b.dataset.ph==="del"){ if(confirm(`Delete the Key AI ${SIZE} model from this phone? You can download it again later.`)) await remove(); }
     if(b.dataset.ph==="first"){ window.kcPhone.setFirst(!window.kcPhone.first()); draw(); }
   });
   listeners.add(draw); draw(); return box;

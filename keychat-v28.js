@@ -1,9 +1,9 @@
-/* Key Chat v28 — uses the existing app's settings and skills store. */
+/* Key AI v28 — uses the existing app's settings and skills store. */
 (() => {
   "use strict";
   const q=(s,r=document)=>r.querySelector(s);
   const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
-  const logo=make("img","kc-v28-locklogo");logo.src="monogram.png";logo.alt="Key Chat";
+  const logo=make("img","kc-v28-locklogo");logo.src="monogram.png";logo.alt="Key AI";
   const lock=q("#lkTitle");if(lock&&!q(".kc-v28-locklogo"))lock.before(logo);
   const directory=[
     ["writing","Writing assistant","Draft, revise and polish text.","Help the user draft and revise text. Match requested audience, tone and format. Preserve facts; mark missing details."],
@@ -49,7 +49,7 @@
       ["Friendly","Use a warm, conversational tone."],
       ["Creative","Offer imaginative ideas while staying accurate."]
     ];
-    const marker="Key Chat response style: ";
+    const marker="Key AI response style: ";
     function update(){
       const line=prompt.value.split("\n").find(s=>s.startsWith(marker))||"";
       for(const b of choices.children)b.setAttribute("aria-pressed",String(line===b.dataset.style||(!line&&!b.dataset.style)));
