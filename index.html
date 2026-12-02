@@ -1642,13 +1642,24 @@ async function generateImage(prompt, signal){
 const curChat = () => S.chats.find(c=>c.id===S.cur);
 function newChat(){ S.cur=null; cancelEdit(); renderAll(); $("#input").focus(); closeSide(); }
 function ensureChat(first){ let c=curChat(); if(c) return c; c={id:uid(),title:(first||"New chat").slice(0,48),msgs:[],updated:Date.now()}; S.chats.unshift(c); S.cur=c.id; return c; }
-function toApi(msgs){
+/* On-phone text reading (tesseract.js, Apache-2.0, served from KC's own site). Used when no photo model is free. */
+let ocrWorker=null;
+async function photoText(msgs, signal){
+  const imgs=[]; for(const m of msgs) if(m.role==="user") for(const a of (m.att||[])) if(a.kind==="img"&&a.data) imgs.push(a);
+  if(!imgs.length) return "";
+  if(!window.Tesseract) await loadScript("vendor/ocr/tesseract.min.js");
+  ocrWorker ||= await Tesseract.createWorker("eng",1,{workerPath:"vendor/ocr/worker.min.js",corePath:"vendor/ocr/",langPath:"vendor/ocr/lang",gzip:true});
+  for(const a of imgs.slice(-3)){ if(signal?.aborted) break; if(a.ocr==null){ const {data}=await ocrWorker.recognize(a.data); a.ocr=(data.text||"").trim(); } }
+  return imgs.slice(-3).map((a,i)=>a.ocr).join("\n\n");
+}
+function toApi(msgs, ocr){
   const out=[]; out.push({role:"system",content:chiefSystem(msgs)+spd().sys});
   for(const m of msgs){
     if(m.role==="assistant"){ if(m.content) out.push({role:"assistant",content:m.content}); else if(m.image) out.push({role:"assistant",content:"[I created an image for: "+(m.prompt||"")+"]"}); continue; }
     let text=m.content||""; const docs=(m.att||[]).filter(a=>a.kind==="doc");
     if(docs.length) text=docs.map(d=>`[Attached file: ${d.name}]\n${d.text}`).join("\n\n")+"\n\n"+text;
     const imgs=(m.att||[]).filter(a=>a.kind==="img"&&a.data);
+    if(imgs.length && ocr!==undefined){ out.push({role:"user",content:`[The user attached ${imgs.length>1?imgs.length+" photos":"a photo"}. Text read from ${imgs.length>1?"them":"it"} on the phone:]\n${imgs.map(i=>i.ocr||"").join("\n\n").slice(0,20000)}\n\n${text||"Describe this."}`}); continue; }
     out.push(imgs.length ? {role:"user",content:[{type:"text",text:text||"Describe this image."},...imgs.map(i=>({type:"image_url",image_url:{url:i.data}}))]} : {role:"user",content:text});
   }
   return out;
@@ -1678,7 +1689,7 @@ function metaHtml(m){
   if(!m.meta) return ""; const x=m.meta, t=x.trail||[], shown=t.slice(-10), more=t.length-shown.length;
   const tried = x.failovers ? `<span class="tag">tried ${x.failovers+1} models</span>` : "";
   const tr = x.failovers ? `<details class="trail"><summary>Details</summary>${more>0?`<div>…${more} earlier attempts</div>`:""}${shown.map(r=>`<div>${r.ok?"✓":"✗"} ${esc(PROVIDERS[r.p]?.name||r.p)} · ${esc(r.m)}${r.ok?" · "+fmtMs(r.ms):" · "+esc(r.why)}</div>`).join("")}</details>`:"";
-  return `<div class="meta">${x.deep?`<span class="tag" title="Deep thinking: ${esc(x.deep.join(", "))} answered on their own, then ${esc(x.model)} compared them and wrote this">Deep · ${x.deep.length} models</span>`:""}<span class="tag">${esc(x.model)}</span>${(m.skills||[]).map(n=>`<span class="tag" title="Skill used for this reply">Skill: ${esc(n)}</span>`).join("")}<span class="tag">${fmtMs(x.ms)}</span>${tried}${x.fallback?`<span class="tag" title="Your chosen model was busy, so another model answered">${esc(String(x.fallback).split("/").pop())} was busy</span>`:""}${x.partial?'<span class="tag">cut off</span>':""}${x.stopped?'<span class="tag">stopped</span>':""}</div>${tr}`;
+  return `<div class="meta">${x.ocr?`<span class="tag" title="No photo-reading model was free, so KC read the text in your photo on this phone">Photo read on phone</span>`:""}${x.deep?`<span class="tag" title="Deep thinking: ${esc(x.deep.join(", "))} answered on their own, then ${esc(x.model)} compared them and wrote this">Deep · ${x.deep.length} models</span>`:""}<span class="tag">${esc(x.model)}</span>${(m.skills||[]).map(n=>`<span class="tag" title="Skill used for this reply">Skill: ${esc(n)}</span>`).join("")}<span class="tag">${fmtMs(x.ms)}</span>${tried}${x.fallback?`<span class="tag" title="Your chosen model was busy, so another model answered">${esc(String(x.fallback).split("/").pop())} was busy</span>`:""}${x.partial?'<span class="tag">cut off</span>':""}${x.stopped?'<span class="tag">stopped</span>':""}</div>${tr}`;
 }
 function msgHtml(m,i,last){
   if(m.role==="user"){
@@ -1871,7 +1882,14 @@ async function answer(c, want){
           if(thread.scrollHeight-thread.scrollTop-thread.clientHeight<160) thread.scrollTop=thread.scrollHeight; }); };
       let r=null;
       if(!searchOn && !vision && deepWanted(lastQ)) r=await deepAnswer(api,{vision,search:false},paint,ctl.signal);
-      if(!r) r=await routeChat(api,{vision,search:searchOn},paint,ctl.signal);
+      if(!r){ try{ r=await routeChat(api,{vision,search:searchOn},paint,ctl.signal); }
+        catch(e){ /* no photo-reading model answered: read the photo's text on this phone, then any model (KC's own included) can answer */
+          if(!vision||e.stopped||ctl.signal.aborted) throw e;
+          paint("_Reading your photo on this phone…_");
+          const ocr=await photoText(c.msgs.slice(0,-1), ctl.signal);
+          if(!ocr.trim()) throw e;
+          r=await routeChat(toApi(c.msgs.slice(0,-1),ocr),{vision:false,search:false},paint,ctl.signal);
+          r.meta={...r.meta,ocr:true}; } }
       cancelAnimationFrame(raf); const act=(r.text||"").match(ACT_RE); ai.content=memCapture(r.text); ai.meta=r.meta; if(act) ai.act={tool:act[1].toLowerCase(),prompt:act[2].trim()}; if(lastSkills.length) ai.skills=lastSkills.slice();
     }
   }catch(err){ cancelAnimationFrame(raf); if(err.stopped) c.msgs.pop(); else { ai.error=err.message; ai.trail=err.trail; ai.fix=err.fix; } }
@@ -2733,7 +2751,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
 
 <script>
 /* ===== v25 settings navigation and header model button ===== */
-(function(){ const KC_V="53", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
+(function(){ const KC_V="54", sh=$("#settings"), T={home:"Settings",general:"General",background:"Background",plugins:"Skills",memory:"Memory",personality:"Personality",voice:"Voice",security:"Security and login",storage:"Storage",providers:"AI providers"};
   const back={background:"general"};
   function go(p){ sh.dataset.page=p; sh.querySelectorAll(".spage").forEach(x=>x.classList.toggle("on",x.dataset.page===p)); $("#setTitle").textContent=T[p]||"Settings"; sh.querySelector(".bd").scrollTop=0; if(p==="home") sums(); }
   window.kcSettingsGo=go;
