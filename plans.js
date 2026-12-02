@@ -101,6 +101,9 @@ function price(t){
   const v=D.cur==="INR"?"₹"+t.price.inr.toLocaleString("en-IN"):"$"+t.price.usd;
   return v;
 }
+/* Payments: Revolut Pro payment link (made in the Revolut app: Pro → Payment link).
+   Paste the link here; until then the button says payments are not open yet. */
+const REVOLUT_LINK="";
 function held(t){ return t.id==="free"?!D.pro:(t.id==="pro"?D.pro:D.sync&&D.pro); }
 
 function render(){
@@ -112,7 +115,7 @@ function render(){
   h+=TIERS.map(t=>{
     const on=held(t);
     const btn = t.id==="free" ? (on?`<button class="btn ghost" disabled>Your plan</button>`:"")
-      : t.id==="pro" ? (D.pro?`<button class="btn ghost" data-off="pro">Remove licence (test)</button>`:`<button class="btn" data-on="pro">Get the licence</button>`)
+      : t.id==="pro" ? (D.pro?`<button class="btn ghost" data-off="pro">Remove licence (test)</button>`:(REVOLUT_LINK?`<a class="btn" href="${esc(REVOLUT_LINK)}" target="_blank" rel="noopener">Pay with Revolut</a><button class="btn ghost" data-on="pro">I've paid — turn on (test)</button>`:`<button class="btn ghost" disabled>Payments open soon</button><button class="btn ghost" data-on="pro">Try Pro (test)</button>`))
       : (!D.pro?`<button class="btn ghost" disabled>Needs the Pro licence</button>`
          : D.sync?`<button class="btn ghost" data-off="sync">Turn off sync</button>`:`<button class="btn ghost" data-on="sync">Add sync</button>`);
     return `<div class="pl-card${on?" now":""}">
@@ -124,7 +127,7 @@ function render(){
   }).join("");
   h+=`<p class="pl-note">A one-time licence is the proposal because it is what actually sells for an app like this: TypingMind charges $39 to $99 once, bills no model usage, and had over 20,000 customers in three years (checked 24 Nov 2026). ₹2,499 is roughly the price of one month of ChatGPT Plus in India, paid once.</p>
       <p class="pl-note">Where the rest of the money comes from, in the order it arrives: paid work booked through the Earn desk first, this licence second, and a team licence and the app stores later.</p>
-      <p class="pl-note">Three things are still needed before a rupee can be taken: a licence key checked on the Cloudflare Worker, so a licence belongs to a buyer and not a phone; a payment provider — Razorpay in India (2% + 0.99% + GST, supports UPI AutoPay) or Dodo elsewhere (4% + $0.40); and your business KYC with whichever you pick.</p>`;
+      <p class="pl-note">Payment is by Revolut: card, Apple Pay or Revolut Pay on a secure Revolut page. After paying you get your licence; until licence codes are checked on the server, this screen records Pro only on this phone.</p>`;
   q("#plansBody").innerHTML=h;
 }
 q("#plansBody").addEventListener("click",e=>{
