@@ -93,7 +93,12 @@
   {n:"10",name:"Learning Centre",status:"blocked",
    what:"Courses, references and roadmaps.",
    note:"Not built. The Skills & Resources catalogue already links the directories this would draw from.",
-   action:null}
+   action:null},
+
+  {n:"11",name:"Devices",status:"partial",
+   what:"Your own phone, tablet and computer linked straight to each other. Send text, files, a whole chat or your provider keys between them, with no sync server and no account.",
+   note:"Both devices must be on the same Wi-Fi, with Key Chat open on each. That is the price of having nothing in the middle: Key Chat uses no STUN or TURN server, so a link forms over your own network and no third party ever learns your devices talk. Linking means copying one code across and one back. Nothing crosses a link until you turn it on for that device, and API keys stay off until you say so.",
+   action:"Open Devices",run:async()=>{const api=await waitFor(()=>window.KeyChatDevicesUI?.open);if(!api)return false;return api()}}
  ];
 
  const LABEL={ready:"Ready",partial:"Partly built",blocked:"Not built"};

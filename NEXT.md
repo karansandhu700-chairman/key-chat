@@ -105,3 +105,51 @@ Nothing here has met a live provider or WebKit. These take two minutes:
 
 If the router picks wrong, every reply has **Answer in chat instead**, and
 `/pdf`, `/xlsx`, `/docx`, `/csv`, `/zip`, `/image`, `/chat` force a tool.
+
+## 8. Devices: what is proven and what is not
+
+Added 2 December 2026. Settings → Devices links your own devices directly, with
+no sync server, no account, and **no STUN or TURN server** (`iceServers: []`).
+
+**Verified in a browser, not assumed.** `.github/devices-test.cjs` opens two real
+pages, pairs them, and sends text and a 200 KB file; it asserts every byte of the
+file arrives. That is a genuine WebRTC link, not a mock.
+
+**Not yet met by a real phone.** Everything above ran in headless Chromium on one
+machine, where both peers share a loopback address. The same-Wi-Fi path across
+two physical devices has not been exercised. Run this first:
+
+| On two devices on one Wi-Fi | Should happen |
+| --- | --- |
+| Settings → Devices → Add a device on both | one shows a code, the other takes it |
+| compare the six characters | identical on both screens |
+| send text | arrives within a second |
+| send a 5 MB file | arrives whole, progress bar moves |
+| turn Wi-Fi off on one | the other shows Offline, not a hang |
+
+If a link never reaches Connected on a real network, the first suspect is the
+router: some consumer access points block client-to-client traffic ("AP
+isolation" or "client isolation"). That is a router setting, not a Key Chat bug,
+and the UI should probably say so once it has been seen to happen.
+
+### Known limits, by design
+
+- **Same Wi-Fi only.** No relay means no cross-internet link. Adding STUN would
+  fix it and would also hand a third party the fact that your devices talk, so
+  it should not be added quietly — it is a change to the promise, not a feature.
+- **Pairing is copy and paste.** A QR code would be two taps rather than two
+  pastes. It needs a QR *encoder* (roughly 300 lines with Reed–Solomon) because
+  nothing is vendored, and the ~574-character code needs a dense QR. Scanning
+  back the other way is worse: iOS Safari has no `BarcodeDetector`. Paste works
+  everywhere today, which is why it shipped first.
+- **No reconnect.** A dropped link is re-established by reopening Key Chat on
+  both devices, not automatically. Devices are remembered; the connection is not
+  restored on its own.
+
+### If a relay is ever added
+
+Do not put it behind the existing switches. `local-only.js` wraps `fetch`,
+`XMLHttpRequest`, `WebSocket` and `EventSource` but **not `RTCPeerConnection`** —
+today that is harmless, because with no ICE servers a link reaches nothing beyond
+your own network. The moment a STUN or TURN address is configured, local-only
+mode silently stops being true. Wrap `RTCPeerConnection` in that file first.
