@@ -89,6 +89,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:cal
 .filepill svg{width:16px;height:16px}
 .msg.ai .b{word-wrap:break-word;overflow-wrap:anywhere}
 .genimg{max-width:100%;width:420px;border-radius:16px;border:1px solid var(--line);display:block}
+.mailacts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}.mailacts .btn{text-decoration:none;display:inline-flex;align-items:center;min-height:44px}.mailnote{font-size:12.5px;margin-bottom:6px}
 .b p{margin:0 0 12px}.b p:last-child{margin-bottom:0}
 .b h1,.b h2,.b h3{line-height:1.3;margin:18px 0 8px}.b h1{font-size:22px}.b h2{font-size:19px}.b h3{font-size:17px}
 .b ul,.b ol{padding-left:22px;margin:0 0 12px}.b li{margin:3px 0}
@@ -1204,7 +1205,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
 <script src="vendor/marked.min.js"></script>
 <script src="vendor/purify.min.js"></script>
 <script src="vendor/highlight.min.js" defer></script>
-<script src="kc-tools.js?v=4"></script>
+<script src="kc-tools.js?v=5"></script>
 <script src="credential-vault.js?v=1"></script>
 <script>
 "use strict";
@@ -1651,6 +1652,47 @@ async function generateImage(prompt, signal){
   throw Object.assign(new Error("Image creation isn't available right now. Try again in a minute."),{trail});
 }
 
+/* ============ Photo edits ============
+   Edits other than backgrounds need a model that edits pictures. The photo and the instruction go
+   straight from this phone to the user's own Google or OpenAI key, like every other KC request.
+   Model names change, so each provider tries a short list, newest first. */
+const EDIT_ROUTES=[
+  {p:"google", models:["gemini-3-pro-image-preview","gemini-2.5-flash-image"]},
+  {p:"openai", models:["gpt-image-1.5","gpt-image-1"]}
+];
+function dataUrlParts(u){ const m=/^data:([^;,]+);base64,(.*)$/.exec(u||""); if(!m) throw new Error("that photo couldn't be read"); return {mime:m[1], b64:m[2]}; }
+async function editPhoto(pic, instruction, signal){
+  const trail=[], t0=performance.now(), {mime,b64}=dataUrlParts(pic);
+  const routes=EDIT_ROUTES.filter(r=>configured(r.p));
+  if(!routes.length) throw Object.assign(new Error("To edit photos, add a Google Gemini key (free from Google AI Studio) or an OpenAI key in Settings, AI providers. Background changes work without one."),{soft:true,nokey:true});
+  for(const r of routes) for(const m of r.models){
+    try{
+      let out;
+      if(r.p==="google"){
+        const resp=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:"POST",signal,
+          headers:{"Content-Type":"application/json","x-goog-api-key":S.keys.google.key},
+          body:JSON.stringify({contents:[{parts:[{text:"Edit this photo: "+instruction+". Keep everything else in the photo the same."},{inline_data:{mime_type:mime,data:b64}}]}],
+            generationConfig:{responseModalities:["TEXT","IMAGE"]}})});
+        if(!resp.ok) throw new Error(`${resp.status} ${await errText(resp)}`);
+        const j=await resp.json(); const part=(j.candidates?.[0]?.content?.parts||[]).find(x=>(x.inlineData||x.inline_data)?.data);
+        const d=part&&(part.inlineData||part.inline_data); if(!d) throw new Error("no picture came back");
+        out="data:"+(d.mimeType||d.mime_type||"image/png")+";base64,"+d.data;
+      } else {
+        const fd=new FormData(); const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+        fd.append("model",m); fd.append("prompt",instruction); fd.append("image",new Blob([bin],{type:mime}),"photo."+(mime.split("/")[1]||"png"));
+        const resp=await fetch(endpoint("openai","/images/edits"),{method:"POST",headers:authHeaders("openai",false),body:fd,signal});
+        if(!resp.ok) throw new Error(`${resp.status} ${await errText(resp)}`);
+        const j=await resp.json(); const b=j.data?.[0]?.b64_json, u=j.data?.[0]?.url; if(!b&&!u) throw new Error("no picture came back");
+        out=b?"data:image/png;base64,"+b:u;
+      }
+      const data=out.startsWith("data:")?await shrinkDataUrl(out,1536,.9):out;
+      trail.push({p:r.p,m,ok:true,ms:Math.round(performance.now()-t0)});
+      return {data, meta:{p:r.p,provider:PROVIDERS[r.p].name,model:m,ms:Math.round(performance.now()-t0),failovers:trail.length-1,trail}};
+    }catch(err){ if(signal.aborted) throw Object.assign(new Error("Stopped."),{stopped:true,trail}); trail.push({p:r.p,m,ok:false,why:err instanceof TypeError?netWhy(err):err.message}); }
+  }
+  throw Object.assign(new Error("no photo-editing model answered ("+trail.slice(-2).map(t=>t.m+": "+t.why).join("; ")+")."),{trail});
+}
+
 /* ============ Chats ============ */
 const curChat = () => S.chats.find(c=>c.id===S.cur);
 function newChat(){ S.cur=null; cancelEdit(); renderAll(); $("#input").focus(); closeSide(); }
@@ -1713,10 +1755,16 @@ function msgHtml(m,i,last){
   if(m.error) body=`<div class="err">${esc(m.error)}</div>${m.fix==="key"&&window.kcPhone&&!kcPhone.ready?`<div class="fixit"><p>The free shared servers are busy or blocking requests right now. <b>KC's own model</b> runs on this phone with no server and no key, so it always answers: a one-time ${(kcPhone.SIZES[kcPhone.size]||{}).mb||1426} MB download, then it works offline.</p><button class="btn" data-phoneget type="button">Use KC's own model</button> <button class="btn ghost" data-kcsetup type="button">Add a free key (1 min)</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.fix==="key"&&window.kcPhone?.ready?`<div class="fixit"><p>KC's own model is on this phone. Try again and it will answer if the free servers are still busy. A free key of your own stops this happening.</p><button class="btn" data-regen type="button">Try again</button> <button class="btn ghost" data-kcsetup type="button">Add a free key (1 min)</button></div>`:""}${m.fix==="key"&&!window.kcPhone?`<div class="fixit"><p>A free key of your own fixes this for good: it is yours alone, so nobody else can use it up. KC never adds a charge on top of it &mdash; you pay the provider directly, or nothing at all on their free tier.</p><p class="fixit-h">Free, no card needed: <b>Groq</b>, <b>Google Gemini</b>, <b>Cerebras</b>.</p><button class="btn" data-settings type="button">Add a free key</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.trail&&m.trail.length?`<details class="trail" open><summary>What was tried</summary>${m.trail.map(t=>`<div>✗ ${esc(PROVIDERS[t.p]?.name||t.p)} · ${esc(t.m)} · ${esc(t.why||"")}</div>`).join("")}</details>`:""}`;
   else if(m.image) body=`<img class="genimg" src="${m.image}" alt="${esc(m.prompt||"Generated image")}">${m.content?`<div class="b">${md(m.content)}</div>`:""}${metaHtml(m)}`;
   else if(m.file) body=`<div class="b">${md(m.content)}</div>${m.file.b64?`<button class="btn filedl" data-dl="${i}" type="button">Download ${esc(m.file.name)}</button>`:`<div class="muted">${esc(m.file.name)} was saved to your downloads.</div>`}${metaHtml(m)}`;
-  else body=`<div class="b">${md(m.content)}</div>${metaHtml(m)}`;
+  else body=`<div class="b">${md(m.content)}</div>${mailBtns(m)}${metaHtml(m)}`;
   const asChat = (m.tool && m.tool!=="chat" && !m.error) ? `<button class="lnk aschat" data-aschat="${i}" type="button">Answer in chat instead</button>` : "";
   const acts=`<div class="acts"><button data-copy="${i}" aria-label="Copy">${I.copy}</button>${m.content?`<button data-speak="${i}" aria-label="Read aloud">${I.speak}</button>`:""}<button data-share="${i}" aria-label="Share">${I.share}</button>${last?`<button data-regen aria-label="Try again">${I.regen}</button>`:""}</div>`;
   return `<div class="msg ai" data-i="${i}">${body}${asChat}${m.error?"":artCards(m,i)}${acts}</div>`;
+}
+/* Email replies: open the phone's own mail app (or Gmail) with the message filled in. The user sends it. */
+function mailBtns(m){
+  if(!m.email||!m.content||!window.KCTools?.emailParts) return "";
+  const p=KCTools.emailParts(m.content), to=m.email.to||[];
+  return `<div class="mailacts"><a class="btn" href="${esc(KCTools.mailtoLink(to,p.subject,p.body))}">Open in email app</a><a class="btn ghost" href="${esc(KCTools.gmailLink(to,p.subject,p.body))}" target="_blank" rel="noopener">Open in Gmail</a></div><div class="muted mailnote">${to.length?"To "+esc(to.join(", "))+". ":"Add who it's to in your email app. "}Check it, then tap Send there.</div>`;
 }
 const SUGG=[["Explain a topic simply",'<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>'],
  ["Draft a professional email",'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>'],
@@ -1872,7 +1920,7 @@ async function answer(c, want){
   const bEl=node.querySelector(".b"); const ctl=new AbortController(); setBusy(ctl); let raf=0;
   try{
     if(W.tool === "edit-image"){
-      /* Background edits run on this phone (photo-edit.js). Other edits are not built, so say so. */
+      /* Background edits run on this phone (photo-edit.js). Other edits go to the user's own Google or OpenAI image model. */
       const users=c.msgs.filter(m=>m.role==="user").slice(-4).reverse(), lastU=users[0];
       const pic=users.map(m=>(m.att||[]).find(a=>a.kind==="img"&&a.data)).find(Boolean);
       let ask=W.fromAct?String(W.prompt||""):String(lastU?.content||"");
@@ -1886,8 +1934,19 @@ async function answer(c, want){
           ai.content = e.soft ? e.message : "I couldn't change the background: "+e.message+".";
           ai.noEdit = true;
         }
+      } else if(pic){
+        /* Any other edit: the user's own Google or OpenAI image model. */
+        try{
+          stage("Editing your photo…");
+          const r=await editPhoto(pic.data, ask, ctl.signal);
+          ai.image=r.data; ai.prompt=ask; ai.content="Edited: "+ask; ai.meta=r.meta;
+        }catch(e){
+          if(e.name==="AbortError"||e.stopped) throw e;
+          ai.content = e.soft ? e.message : "I couldn't edit the photo: "+e.message;
+          ai.noEdit = true;
+        }
       } else {
-        ai.content = "I can change or remove the background of a photo of people, on this phone. Send the photo with, for example, \"change background to a beach\", \"white background\", \"blur the background\" or \"remove background\".\n\nOther edits to a photo you send, such as changing faces or clothes, are not built yet.";
+        ai.content = "Send the photo with what to change, for example \"remove the person on the left\", \"make it look like evening\" or \"change background to a beach\".";
         ai.noEdit = true;
       }
     }
@@ -1904,6 +1963,9 @@ async function answer(c, want){
       const vision=c.msgs.some(m=>(m.att||[]).some(a=>a.kind==="img"&&a.data));
       try{ await Promise.race([libPrime(c.msgs.slice(0,-1)),new Promise(r=>setTimeout(r,2500))]); }catch(_){ libAuto=null; }
       const api=toApi(c.msgs.slice(0,-1)), lastQ=c.msgs.slice(0,-1).reverse().find(m=>m.role==="user")?.content||"";
+      /* An email request: have the model write a ready-to-send email, then offer the phone's mail app. */
+      const mailTo=window.KCTools?.emailOf?.(lastQ)||null;
+      if(mailTo && api[0]?.role==="system") api[0].content+="\n\nEMAIL: The user wants an email written. Reply with the email only, ready to send: first line \"Subject: ...\", then a blank line, then the body with greeting and sign-off. Use the user's name for the sign-off if known, otherwise leave a short sign-off without a name. No notes, options or commentary before or after.";
       const paint=txt=>{
         cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ if(!txt){ bEl.innerHTML=THINK; bEl.classList.remove("cursor"); return; } bEl.innerHTML=md(memStrip(txt)); bEl.classList.add("cursor");
           if(thread.scrollHeight-thread.scrollTop-thread.clientHeight<160) thread.scrollTop=thread.scrollHeight; }); };
@@ -1917,7 +1979,7 @@ async function answer(c, want){
           if(!ocr.trim()) throw e;
           r=await routeChat(toApi(c.msgs.slice(0,-1),ocr),{vision:false,search:false},paint,ctl.signal);
           r.meta={...r.meta,ocr:true}; } }
-      cancelAnimationFrame(raf); const act=(r.text||"").match(ACT_RE); ai.content=memCapture(r.text); ai.meta=r.meta; if(act) ai.act={tool:act[1].toLowerCase(),prompt:act[2].trim()}; if(lastSkills.length) ai.skills=lastSkills.slice();
+      cancelAnimationFrame(raf); const act=(r.text||"").match(ACT_RE); ai.content=memCapture(r.text); ai.meta=r.meta; if(act) ai.act={tool:act[1].toLowerCase(),prompt:act[2].trim()}; if(lastSkills.length) ai.skills=lastSkills.slice(); if(mailTo) ai.email={to:mailTo.to};
     }
   }catch(err){ cancelAnimationFrame(raf); if(err.stopped) c.msgs.pop(); else { ai.error=err.message; ai.trail=err.trail; ai.fix=err.fix; } }
   setBusy(null); c.updated=Date.now(); save(); renderAll();

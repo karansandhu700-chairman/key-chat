@@ -50,6 +50,8 @@ Type what you want. KC works out which tool to use.
 | `create a word document about X` | a real .docx |
 | `make a csv of the leads` | a real .csv, openable in Excel |
 | `zip these up` | a real .zip |
+| attach a photo, `remove the man on the left` | the photo is edited (backgrounds on the phone; other edits with your Google or OpenAI key) |
+| `write an email to sam@acme.com about the invoice` | a ready-to-send email, with buttons that open your mail app or Gmail filled in |
 | `एक पीडीएफ बनाओ` / `pdf bana do` | the same, in Hindi or Hinglish |
 
 Files are built **in the browser**, with no library downloaded and no server
@@ -68,14 +70,13 @@ desk for freelance work.
 
 Stated plainly, because a tool that pretends is worse than one that is honest.
 
-- **It cannot edit a photo you send it.** It can only create new images from a
-  description. No provider wired into the app offers image editing, so asking it
-  to change a background gets a straight answer rather than a tutorial.
+- **It cannot send email by itself.** A web page has no way to send mail. KC writes the email and opens your own mail app or Gmail with everything filled in; you tap Send.
+- **Photo edits other than backgrounds need a key.** Background changes run on the phone with no key. Other edits use Google's or OpenAI's image model, so they need a Google Gemini key (free from AI Studio) or an OpenAI key.
 - **It cannot put Hindi or other non-Latin scripts in a PDF.** The PDF writer
   carries no embedded font. When it sees that writing, it builds a Word file
   instead and tells you why.
-- **It is not a scheduler.** A browser page cannot reliably run work while
-  closed.
+- **It does not work while closed.** A browser page cannot run when it is
+  closed. Scheduled work and alerts need a server, which KC does not have yet.
 
 ## Getting a key
 

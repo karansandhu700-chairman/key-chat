@@ -11,6 +11,17 @@ const ok = (cond, label) => { if (cond) { pass++; } else { fail++; console.log("
 /* ---------- intent ---------- */
 // [text, imageNow, hasImage(recent), expected]
 const CASES = [
+  // photo attached: commands about what is in it are edits
+  ["remove the man on the left", 0, 1, "edit-image"],
+  ["make it look like night", 0, 1, "edit-image"],
+  ["add a hat to him", 0, 1, "edit-image"],
+  ["brighten this", 0, 1, "edit-image"],
+  ["remove the man on the left", 0, 0, "chat"],
+  ["fix the error in this", 0, 1, "chat"],
+  ["make a pdf of this", 0, 1, "pdf"],
+  ["explain this chart", 0, 1, "chat"],
+  ["change the text to say hello", 0, 1, "chat"],
+  ["make the button blue", 0, 1, "chat"],
   // builds a file
   ["make a pdf of our pricing", 0, 0, "pdf"],
   ["can you make me a pdf", 0, 0, "pdf"],
@@ -175,5 +186,34 @@ ok(swSource.includes('"skills/catalog.json"') && swSource.includes('"skills/poli
 const skillReadme = fs.readFileSync(path.join(root, "skills/README.md"), "utf8");
 ok(skillReadme.includes("does not fetch third-party skill files") && skillReadme.includes("metadata in local browser storage"), "skills documentation explains reference-only behavior");
 
+
+// email: spot the request, split the reply, build links
+{
+  const E = [
+    ["write an email to sam@acme.com about the late invoice", ["sam@acme.com"]],
+    ["draft a mail to my landlord asking for a repair", []],
+    ["email raj@x.in and priya@y.com the meeting notes", ["raj@x.in","priya@y.com"]],
+    ["boss ko leave ke liye mail likho", []],
+    ["reply to this email politely", []],
+    ["what is an email address", null],
+    ["how do I write a good email", null],
+    ["build an email marketing list", null],
+    ["make a pdf of the pricing", null],
+  ];
+  for (const [txt, want] of E) {
+    const got = T.emailOf(txt);
+    const ok = want === null ? got === null : (got && JSON.stringify(got.to) === JSON.stringify(want));
+    if (ok) pass++; else { fail++; console.log(`FAIL  emailOf "${txt}" want ${JSON.stringify(want)} got ${JSON.stringify(got)}`); }
+  }
+  const p = T.emailParts("**Subject:** Late invoice #42\n\nHi Sam,\n\nThe invoice is **two weeks** late.\n\nThanks,\nKaran");
+  const okp = p.subject === "Late invoice #42" && p.body.startsWith("Hi Sam,") && p.body.includes("two weeks late") && !p.body.includes("**");
+  if (okp) pass++; else { fail++; console.log("FAIL  emailParts", JSON.stringify(p)); }
+  const none = T.emailParts("Hi there, no subject line here.");
+  if (none.subject === "" && none.body === "Hi there, no subject line here.") pass++; else { fail++; console.log("FAIL  emailParts without subject", JSON.stringify(none)); }
+  const ml = T.mailtoLink(["a@b.com"], "Hi & bye", "Line 1\nLine 2");
+  if (ml === "mailto:a%40b.com?subject=Hi%20%26%20bye&body=Line%201%0D%0ALine%202") pass++; else { fail++; console.log("FAIL  mailtoLink", ml); }
+  const gl = T.gmailLink([], "S", "B");
+  if (gl === "https://mail.google.com/mail/?view=cm&fs=1&su=S&body=B") pass++; else { fail++; console.log("FAIL  gmailLink", gl); }
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

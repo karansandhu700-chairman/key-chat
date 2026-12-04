@@ -316,6 +316,14 @@
     if (objectOf(low, "(?:\\.?pdf)")) return { tool: "pdf", prompt: t };
     if (objectOf(low, "(?:\\.?zip|zip file|zip archive|archive)") || (/^\s*zip\b/.test(low) && !/\bzip\s*code/.test(low)))
       return { tool: "zip", prompt: t };
+    // With a photo attached, a plain command about what is IN it is an edit too:
+    // "remove the man on the left", "make it look like night". Not when it is about
+    // code, text or a problem in a screenshot, which the chat model should answer.
+    if (o.hasImage && !CODE_CTX.test(low) &&
+        /^(?:remove|erase|delete|add|put|replace|swap|turn|make|change|recolou?r|colou?r|brighten|darken|blur|sharpen|restore|colori[sz]e)\b/.test(low) &&
+        !/\b(?:error|bug|code|text|typo|grammar|spelling|translate|summar|explain|wrong|formula|equation|question|answer|list|table|email|message|notes?|calendar|reminder|memory)\b/.test(low) &&
+        !/\bto\s+(?:my|our|the)\s+(?!photo|picture|image|pic|background)/.test(low))
+      return { tool: "edit-image", reason: "editing an attached picture" };
     if (!o.imageNow && objectOf(low, IMAGE_NOUN)) return { tool: "image", prompt: t };
     if (!o.imageNow && /^(?:draw|illustrate|sketch)\s+(?:me\s+)?(?:a|an|the)?\s*\w/.test(low) && !/\b(?:in|using|with)\s+(?:html|css|js|javascript|react|svg|code)\b/.test(low))
       return { tool: "image", prompt: t };
@@ -494,7 +502,46 @@
     return false;
   }
 
-  const api = { pdf, zip, csv, xlsx, docx, rowsFrom, intent, blocks, wrap, widthOf, crc32, topicOf, pdfWouldLose };
+  /* ---------- email ---------- */
+  // A browser page cannot send mail, but it can open the phone's own mail app with the
+  // message filled in. emailOf spots a request to write one; emailParts splits the reply.
+  const ADDR = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+  function emailOf(text) {
+    const low = String(text || "").toLowerCase().trim();
+    if (!low) return null;
+    if (/^\s*(?:what|why|how|is|are|does|do|which|who|when|where|should)\b/.test(low) && !ADDR.test(String(text))) return null;
+    ADDR.lastIndex = 0;
+    const asks =
+      /\b(?:write|draft|send|compose|prepare|create|make|reply|respond|type)\b[^.?!]{0,40}\b(?:e-?mail|mail)\b/.test(low) ||
+      /\b(?:e-?mail|mail)\s+(?:to|for)\b/.test(low) ||
+      /^\s*(?:e-?mail)\s+\S/.test(low) ||
+      /\b(?:e-?mail|mail|ईमेल|मेल)\b[^.?!]{0,30}(?:likho|likh\s*do|bhejo|bhej\s*do|banao|bana\s*do|लिखो|भेजो|बनाओ)/.test(low);
+    if (!asks) return null;
+    if (/\b(?:e-?mail|mail)\s+(?:address|id|marketing|list|campaign|server|client|app|template)s?\b/.test(low) && !/\bto\s+\S+@/.test(low)) return null;
+    const to = (String(text).match(ADDR) || []).filter((v, i, a) => a.indexOf(v) === i);
+    return { to };
+  }
+  function emailParts(reply) {
+    let t = String(reply || "").replace(/^```[a-z]*\n?|\n?```\s*$/g, "").trim();
+    const m = /^[ \t>*_#-]*subject[*_]*\s*:[ \t]*[*_]*[ \t]*(.+)$/im.exec(t);
+    if (!m) return { subject: "", body: t };
+    const subject = m[1].replace(/[*_]+$/g, "").trim();
+    let body = t.slice(m.index + m[0].length).replace(/^\s*\n/, "").trim();
+    body = body.replace(/^[ \t>*_#-]*(?:body)[*_]*\s*:\s*/i, "").replace(/\*\*(.+?)\*\*/g, "$1");
+    return { subject, body };
+  }
+  function mailtoLink(to, subject, body) {
+    const q = [];
+    if (subject) q.push("subject=" + encodeURIComponent(subject));
+    if (body) q.push("body=" + encodeURIComponent(body.replace(/\r?\n/g, "\r\n")));
+    return "mailto:" + (to || []).map(encodeURIComponent).join(",") + (q.length ? "?" + q.join("&") : "");
+  }
+  function gmailLink(to, subject, body) {
+    return "https://mail.google.com/mail/?view=cm&fs=1" + (to && to.length ? "&to=" + encodeURIComponent(to.join(",")) : "") +
+      (subject ? "&su=" + encodeURIComponent(subject) : "") + (body ? "&body=" + encodeURIComponent(body) : "");
+  }
+
+  const api = { pdf, zip, csv, xlsx, docx, rowsFrom, intent, blocks, wrap, widthOf, crc32, topicOf, pdfWouldLose, emailOf, emailParts, mailtoLink, gmailLink };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.KCTools = api;
 })(typeof window !== "undefined" ? window : globalThis);
