@@ -52,7 +52,12 @@ Type what you want. KC works out which tool to use.
 | `zip these up` | a real .zip |
 | attach a photo, `remove the man on the left` | the photo is edited (backgrounds on the phone; other edits with your Google or OpenAI key) |
 | `write an email to sam@acme.com about the invoice` | a ready-to-send email, with buttons that open your mail app or Gmail filled in |
-| `एक पीडीएफ बनाओ` / `pdf bana do` | the same, in Hindi or Hinglish |
+| `एक पीडीएफ बनाओ` / `haz un pdf` / `اعمل ملف pdf` / `做一个PDF` | the same, in Hindi, Hinglish, Spanish, Portuguese, French, Indonesian, Turkish, Russian, Arabic, Urdu, Bengali or Chinese |
+
+KC answers in the language you write in. The screens are in English, Arabic
+(right to left) and Spanish, picked from the phone or in Settings, General.
+Plans show prices in USD, EUR, GBP, INR or AED. Word files written in Arabic,
+Urdu, Persian or Hebrew run right to left.
 
 Files are built **in the browser**, with no library downloaded and no server
 involved. Nothing you write is sent anywhere except to the model provider you
@@ -72,9 +77,10 @@ Stated plainly, because a tool that pretends is worse than one that is honest.
 
 - **It cannot send email by itself.** A web page has no way to send mail. KC writes the email and opens your own mail app or Gmail with everything filled in; you tap Send.
 - **Photo edits other than backgrounds need a key.** Background changes run on the phone with no key. Other edits use Google's or OpenAI's image model, so they need a Google Gemini key (free from AI Studio) or an OpenAI key.
-- **It cannot put Hindi or other non-Latin scripts in a PDF.** The PDF writer
-  carries no embedded font. When it sees that writing, it builds a Word file
-  instead and tells you why.
+- **PDFs in non-Latin scripts are pictures of the pages.** Arabic, Hindi,
+  Chinese and other scripts come out correctly, but the phone draws each page,
+  so that text can't be selected or searched and the file is larger. Latin
+  PDFs have real, searchable text. Ask for a Word file when you need to edit.
 - **It does not work while closed.** A browser page cannot run when it is
   closed. Scheduled work and alerts need a server, which KC does not have yet.
 

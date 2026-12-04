@@ -11,6 +11,29 @@ const ok = (cond, label) => { if (cond) { pass++; } else { fail++; console.log("
 /* ---------- intent ---------- */
 // [text, imageNow, hasImage(recent), expected]
 const CASES = [
+  // ten more languages: a make-verb plus a format noun builds the file
+  ["hazme un pdf sobre nuestros precios", 0, 0, "pdf"],
+  ["faça uma planilha excel dos preços", 0, 0, "xlsx"],
+  ["crée un pdf de notre offre", 0, 0, "pdf"],
+  ["buatkan pdf tentang harga", 0, 0, "pdf"],
+  ["fiyatlar için bir excel tablosu hazırla", 0, 0, "xlsx"],
+  ["сделай pdf о ценах", 0, 0, "pdf"],
+  ["اعمل لي ملف بي دي إف عن الأسعار", 0, 0, "pdf"],
+  ["اعمل ملف اكسل للعملاء", 0, 0, "xlsx"],
+  ["قیمتوں کی پی ڈی ایف بنا دو", 0, 0, "pdf"],
+  ["দামের একটি পিডিএফ বানাও", 0, 0, "pdf"],
+  ["帮我做一个关于价格的PDF", 0, 0, "pdf"],
+  ["crea un documento word sobre el proyecto", 0, 0, "docx"],
+  ["dibuja una imagen de un gato", 0, 0, "image"],
+  ["ارسم صورة قطة", 0, 0, "image"],
+  // ...but questions in those languages stay chat
+  ["¿cómo hago un pdf?", 0, 0, "chat"],
+  ["как сделать pdf?", 0, 0, "chat"],
+  ["ما هو ملف بي دي إف", 0, 0, "chat"],
+  ["我的PDF打不开", 0, 0, "chat"],
+  ["帮我看看这个PDF", 0, 0, "chat"],
+  ["quiero saber qué es un pdf", 0, 0, "chat"],
+  ["je veux comprendre ce pdf", 0, 0, "chat"],
   // photo attached: commands about what is in it are edits
   ["remove the man on the left", 0, 1, "edit-image"],
   ["make it look like night", 0, 1, "edit-image"],
@@ -159,6 +182,14 @@ ok(sheet.includes(">Tier<"), "xlsx writes text as an inline string");
 const de = zipEntries(Buffer.from(T.docx({ title: "T", text: "# H\n\nbody" })));
 ok(!!de["word/document.xml"] && !!de["[Content_Types].xml"], "docx has its required parts");
 ok(de["word/document.xml"].toString().includes("body"), "docx contains the body text");
+const rd = zipEntries(Buffer.from(T.docx({ title: "تقرير", text: "مرحبا بالعالم\n\nEnglish line\n\n- بند أول" })))["word/document.xml"].toString();
+const rparas = rd.match(/<w:p>.*?<\/w:p>/g) || [];
+ok(rparas.length === 4, "rtl docx: four paragraphs");
+ok(rparas[0].includes("<w:bidi/>") && rparas[0].includes("<w:rtl/>") && rparas[0].includes('w:bidi="ar-SA"'), "rtl docx: Arabic title is right to left");
+ok(!rparas[2].includes("<w:bidi/>") && !rparas[2].includes("<w:rtl/>"), "rtl docx: English paragraph stays left to right");
+ok(rparas[3].includes('<w:ind w:right="360"/>'), "rtl docx: an Arabic list item indents from the right");
+ok(/<w:szCs w:val="\d+"\/><w:rtl\/><w:lang /.test(rd), "rtl docx: rtl and lang come after the sizes, as Word's schema requires");
+ok(T.isRtl("مرحبا") && !T.isRtl("Hello") && !T.isRtl("Hello world, this is a long line مرحبا"), "isRtl follows the main script of the text");
 // every XML part must at least be balanced enough to parse as well-formed
 for (const [name, buf] of Object.entries({ ...xe, ...de })) {
   if (!name.endsWith(".xml") && !name.endsWith(".rels")) continue;
@@ -214,6 +245,18 @@ ok(skillReadme.includes("does not fetch third-party skill files") && skillReadme
   if (ml === "mailto:a%40b.com?subject=Hi%20%26%20bye&body=Line%201%0D%0ALine%202") pass++; else { fail++; console.log("FAIL  mailtoLink", ml); }
   const gl = T.gmailLink([], "S", "B");
   if (gl === "https://mail.google.com/mail/?view=cm&fs=1&su=S&body=B") pass++; else { fail++; console.log("FAIL  gmailLink", gl); }
+}
+{ // pdfImages: valid structure, one image per page, xref offsets point at objects
+  const jpg = Uint8Array.from([0xff,0xd8,0xff,0xd9]);
+  const u = T.pdfImages({pages:[{w:10,h:14,jpeg:jpg},{w:10,h:14,jpeg:jpg}]});
+  const s = Buffer.from(u).toString("latin1");
+  const okHead = s.startsWith("%PDF-1.4") && s.trimEnd().endsWith("%%EOF");
+  const okCount = /\/Count 2\b/.test(s) && (s.match(/\/Subtype \/Image/g)||[]).length === 2;
+  const xref = +/startxref\n(\d+)/.exec(s)[1];
+  const okXref = s.slice(xref, xref+4) === "xref";
+  const offs = [...s.slice(xref).matchAll(/^(\d{10}) 00000 n $/gm)].map(m=>+m[1]);
+  const okOffs = offs.every((o,i)=>s.slice(o).startsWith((i+1)+" 0 obj"));
+  if (okHead && okCount && okXref && okOffs) pass++; else { fail++; console.log("FAIL  pdfImages", {okHead, okCount, okXref, okOffs}); }
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
