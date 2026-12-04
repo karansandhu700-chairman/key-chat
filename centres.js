@@ -52,7 +52,7 @@
   {n:"04",name:"Developer Studio",status:"partial",
    what:"A code workspace with per-file diffs and a live preview.",
    note:"There is no terminal and no test runner. A browser page cannot start a shell, so building and running code needs a real machine.",
-   action:"Open Studio",run:()=>{closeSidebar();location.assign("kc29-studio.html")}},
+   action:"Open Studio",run:()=>{if(window.kcPlan&&!kcPlan.need("studio"))return;closeSidebar();location.assign("kc29-studio.html")}},
 
   {n:"05",name:"File & Document Studio",status:"ready",
    what:"Real PDF, DOCX, XLSX, PPTX, CSV and ZIP files, written byte by byte in your browser.",

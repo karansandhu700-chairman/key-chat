@@ -5,8 +5,10 @@
    That means a one-time licence for the software, and a small monthly charge only for the one
    thing that genuinely costs money every month — hosted sync and backup on the Worker.
 
-   TEST MODE. Nothing is charged and nothing is verified on a server, so the licence recorded here
-   is only what this phone says it is. A real licence needs a key checked against the Worker. */
+   PAYMENT. The buyer pays on Revolut, puts their email in the payment note, and gets a licence code
+   by email. A code is a payload signed with an ECDSA P-256 private key that only the owner holds;
+   this file carries just the public key, so a code cannot be made here, only checked.
+   Pro is on only while a code that verifies is stored. */
 (function(){
 "use strict";
 if(window.__kcPlans) return; window.__kcPlans=true;
@@ -33,6 +35,23 @@ const TIERS=[
 function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)||"null"); if(d&&typeof d==="object") return Object.assign({pro:false,sync:false,cur:"USD",used:{}},d); }catch(e){}
   return {pro:false,sync:false,cur:"USD",used:{}}; }
 let D=load();
+/* Licence check. Public key only: the matching private key never enters this repository. */
+const LIC_PUB={kty:"EC",crv:"P-256",x:"RW8W4T6wRp0ye1j511iMS05SH_MT6j92iXo8F5pjCTk",y:"CJDC-ipz4Ld6nEzlY9QoZ0sfXn8TuRFNqQQeFwAhQ2Q"};
+const b64u=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((s.length+3)%4)),c=>c.charCodeAt(0));
+async function verify(code){
+  try{
+    const m=/^KC-([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(String(code||"").replace(/\s+/g,""));
+    if(!m||!(window.crypto&&crypto.subtle)) return null;
+    const key=await crypto.subtle.importKey("jwk",LIC_PUB,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+    const ok=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,b64u(m[2]),new TextEncoder().encode(m[1]));
+    if(!ok) return null;
+    const p=JSON.parse(new TextDecoder().decode(b64u(m[1])));
+    return p&&p.t==="pro"?p:null;
+  }catch(e){ return null; }
+}
+/* Pro from the old test buttons is not a licence: it stays off until a stored code verifies. */
+D.pro=false;
+verify(D.lic).then(p=>{ D.pro=!!p; D.licFor=p?p.n:""; if(!p) D.sync=false; save(); if(sheet.classList.contains("show")) render(); });
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} }
 function say(t){ try{ if(typeof toast==="function") toast(t); }catch(e){} }
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -77,13 +96,16 @@ css.textContent=`
 .pl-use div{flex:1;border:1px solid var(--line);border-radius:12px;padding:10px}
 .pl-use b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
 .pl-use span{font-size:11.5px;color:var(--muted)}
+.pl-steps{margin:0 0 12px;padding-left:20px;font-size:13.5px;line-height:1.55}
+.pl-code{display:flex;gap:8px;margin-top:10px}
+.pl-code input{flex:1;min-width:0;font:16px ui-monospace,monospace;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg,transparent);color:inherit}
 `;
 document.head.appendChild(css);
 
 const sheet=document.createElement("div");
 sheet.className="sheet"; sheet.id="plans"; sheet.setAttribute("data-size","full");
 sheet.innerHTML=`<div class="card">
-  <div class="hd"><div><b>Plans</b><small style="display:block;color:var(--muted);font-size:12px;margin-top:2px">Test mode — nothing is charged</small></div><button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="hd"><div><b>Plans</b><small style="display:block;color:var(--muted);font-size:12px;margin-top:2px">Pay once on Revolut, no subscription</small></div><button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="bd" id="plansBody"></div></div>`;
 document.body.appendChild(sheet);
 sheet.addEventListener("click",e=>{ if(e.target===sheet||e.target.closest("[data-close]")) sheet.classList.remove("show"); });
@@ -101,23 +123,24 @@ function price(t){
   const v=D.cur==="INR"?"₹"+t.price.inr.toLocaleString("en-IN"):"$"+t.price.usd;
   return v;
 }
-/* Payments: Revolut Pro payment link (made in the Revolut app: Pro → Payment link).
-   Paste the link here; until then the button says payments are not open yet. */
-const REVOLUT_LINK="";
+/* Payments: the owner's Revolut link. The buyer enters the amount and their email in the note. */
+const REVOLUT_LINK="https://revolut.me/kittiz0f9";
 function held(t){ return t.id==="free"?!D.pro:(t.id==="pro"?D.pro:D.sync&&D.pro); }
 
 function render(){
   let h=`<div class="pl-why"><b>Why there is no monthly fee for the models</b>KC never resells model usage. You use the free models, or your own API key at the provider's own price, with nothing added on top. So the app is what you buy, not the tokens — the same way TypingMind sells a one-time licence and leaves the API bill to you.</div>`;
-  h+=`<div class="pl-test"><b>Not live yet.</b> Nothing is charged, and the licence is recorded only on this phone.</div>`;
   h+=`<div class="pl-seg">${["USD","INR"].map(c=>`<button data-cur="${c}" class="${D.cur===c?"on":""}">${c}</button>`).join("")}</div>`;
   h+=`<div class="pl-use"><div><b>${usedToday("msgs")}</b><span>messages today</span></div>
       <div><b>${usedToday("studio")}</b><span>Studio steps today</span></div></div>`;
   h+=TIERS.map(t=>{
     const on=held(t);
+    const amt=D.cur==="INR"?"₹"+t.price.inr.toLocaleString("en-IN"):"$"+t.price.usd;
     const btn = t.id==="free" ? (on?`<button class="btn ghost" disabled>Your plan</button>`:"")
-      : t.id==="pro" ? (D.pro?`<button class="btn ghost" data-off="pro">Remove licence (test)</button>`:(REVOLUT_LINK?`<a class="btn" href="${esc(REVOLUT_LINK)}" target="_blank" rel="noopener">Pay with Revolut</a><button class="btn ghost" data-on="pro">I've paid — turn on (test)</button>`:`<button class="btn ghost" disabled>Payments open soon</button><button class="btn ghost" data-on="pro">Try Pro (test)</button>`))
-      : (!D.pro?`<button class="btn ghost" disabled>Needs the Pro licence</button>`
-         : D.sync?`<button class="btn ghost" data-off="sync">Turn off sync</button>`:`<button class="btn ghost" data-on="sync">Add sync</button>`);
+      : t.id==="pro" ? (D.pro?`<div class="pl-line">Licensed to ${esc(D.licFor||"you")}. Thank you.</div>`
+        : `<ol class="pl-steps"><li>Pay <b>${amt}</b> on Revolut (card, Apple Pay or Revolut).</li><li>Put <b>your email</b> in the payment note.</li><li>Your licence code arrives by email, usually within 24 hours. Paste it below.</li></ol>
+           <a class="btn" href="${esc(REVOLUT_LINK)}" target="_blank" rel="noopener">Pay ${amt} with Revolut</a>
+           <div class="pl-code"><input id="plCode" placeholder="KC-…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Licence code"><button class="btn ghost" data-act="code">Activate</button></div>`)
+      : `<button class="btn ghost" disabled>Coming later</button>`;
     return `<div class="pl-card${on?" now":""}">
       <div class="pl-top"><span class="pl-name">${esc(t.name)}</span>${t.tag?`<span class="pl-tag">${esc(t.tag)}</span>`:""}${on&&t.id!=="free"?`<span class="pl-tag">Active</span>`:""}
       <span class="pl-price">${price(t)}${t.kind?`<span class="pl-per"> ${t.kind==="once"?"once":"/ month"}</span>`:""}</span></div>
@@ -125,20 +148,32 @@ function render(){
       <ul class="pl-has">${t.has.map(f=>`<li>${esc(f)}</li>`).join("")}${t.not.map(f=>`<li class="no">${esc(f)}</li>`).join("")}</ul>
       ${btn}</div>`;
   }).join("");
-  h+=`<p class="pl-note">A one-time licence is the proposal because it is what actually sells for an app like this: TypingMind charges $39 to $99 once, bills no model usage, and had over 20,000 customers in three years (checked 24 Nov 2026). ₹2,499 is roughly the price of one month of ChatGPT Plus in India, paid once.</p>
-      <p class="pl-note">Where the rest of the money comes from, in the order it arrives: paid work booked through the Earn desk first, this licence second, and a team licence and the app stores later.</p>
-      <p class="pl-note">Payment is by Revolut: card, Apple Pay or Revolut Pay on a secure Revolut page. After paying you get your licence; until licence codes are checked on the server, this screen records Pro only on this phone.</p>`;
+  h+=`<p class="pl-note">One payment, yours for good: every update is included and there is never a fee for model usage. ₹2,499 is about what one month of ChatGPT Plus costs in India.</p>
+      <p class="pl-note">Payment is by Revolut on Revolut's own secure page. Your licence code works on any device: paste it in again on a new phone.</p>`;
   q("#plansBody").innerHTML=h;
 }
-q("#plansBody").addEventListener("click",e=>{
-  const t=e.target.closest("[data-cur],[data-on],[data-off]"); if(!t) return;
-  if(t.dataset.cur) D.cur=t.dataset.cur;
-  else if(t.dataset.on==="pro"){ D.pro=true; say("Pro licence on (test mode, nothing charged)"); }
-  else if(t.dataset.off==="pro"){ D.pro=false; D.sync=false; }
-  else if(t.dataset.on==="sync"){ D.sync=true; say("Sync on (test mode, nothing charged)"); }
-  else if(t.dataset.off==="sync"){ D.sync=false; }
-  save(); render();
+q("#plansBody").addEventListener("click",async e=>{
+  const t=e.target.closest("[data-cur],[data-act]"); if(!t) return;
+  if(t.dataset.cur){ D.cur=t.dataset.cur; save(); render(); return; }
+  if(t.dataset.act==="code"){
+    const code=(q("#plCode")||{}).value||"";
+    const p=await verify(code);
+    if(!p){ say("That code is not valid. Copy it again from the email, all of it"); return; }
+    D.lic=code.replace(/\s+/g,""); D.pro=true; D.licFor=p.n||""; save(); render(); say("Pro is on. Thank you");
+  }
 });
+q("#plansBody").addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.id==="plCode"){ const b=q('[data-act="code"]'); if(b) b.click(); } });
 
-window.kcPlan={ pro:()=>D.pro, sync:()=>D.pro&&D.sync, has:has, need:need, use:bump, usedToday:usedToday, open:open, testMode:()=>true };
+/* Pro features: the Earn desk and Studio open only with a licence. Capture phase, so this runs
+   before the handlers that open them. */
+document.addEventListener("click",e=>{
+  const earn=e.target.closest("#earnNav");
+  const studio=e.target.closest('a[href*="kc29-studio.html"]');
+  if((earn&&!has("earn"))||(studio&&!has("studio"))){ e.preventDefault(); e.stopImmediatePropagation(); need(earn?"earn":"studio"); }
+},true);
+
+/* Studio sends unlicensed visitors here with #plans. */
+if(location.hash==="#plans") setTimeout(open,0);
+
+window.kcPlan={ pro:()=>D.pro, sync:()=>D.pro&&D.sync, has:has, need:need, use:bump, usedToday:usedToday, open:open, testMode:()=>false, verify:verify };
 })();
