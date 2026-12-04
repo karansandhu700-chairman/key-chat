@@ -54,8 +54,12 @@ Type what you want. KC works out which tool to use.
 | `write an email to sam@acme.com about the invoice` | a ready-to-send email, with buttons that open your mail app or Gmail filled in |
 | `एक पीडीएफ बनाओ` / `haz un pdf` / `اعمل ملف pdf` / `做一个PDF` | the same, in Hindi, Hinglish, Spanish, Portuguese, French, Indonesian, Turkish, Russian, Arabic, Urdu, Bengali or Chinese |
 
-KC answers in the language you write in. The screens are in English, Arabic
-(right to left) and Spanish, picked from the phone or in Settings, General.
+KC answers in whatever language you type or speak. The screens come in 14
+languages: English, Arabic, Spanish, Hindi, French, Portuguese, German,
+Indonesian, Turkish, Russian, Urdu, Bengali, Chinese and Japanese (Arabic and
+Urdu right to left). They follow the phone's language, or the language button
+on the home and welcome screens. Voice typing listens in the chosen language,
+and read-aloud picks a voice for the language of the text.
 Plans show prices in USD, EUR, GBP, INR or AED. Word files written in Arabic,
 Urdu, Persian or Hebrew run right to left.
 

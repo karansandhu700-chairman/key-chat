@@ -258,5 +258,16 @@ ok(skillReadme.includes("does not fetch third-party skill files") && skillReadme
   const okOffs = offs.every((o,i)=>s.slice(o).startsWith((i+1)+" 0 obj"));
   if (okHead && okCount && okXref && okOffs) pass++; else { fail++; console.log("FAIL  pdfImages", {okHead, okCount, okXref, okOffs}); }
 }
+{ // i18n.js: every screen language is complete for its key list, keeps {1}, and has no blanks
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "i18n.js"), "utf8");
+  const D = new Function(src.slice(src.indexOf("const D="), src.indexOf("/* Keys with")) + ";return D;")();
+  const bad = [];
+  for (const [l, d] of Object.entries(D)) for (const [k, v] of Object.entries(d)) {
+    if (!v || !String(v).trim()) bad.push(l + ": empty " + k);
+    if (k.includes("{1}") !== String(v).includes("{1}")) bad.push(l + ": {1} lost in " + k);
+  }
+  const langs = Object.keys(D);
+  if (!bad.length && langs.length >= 13) pass++; else { fail++; console.log("FAIL  i18n dictionaries", langs.length, bad.slice(0, 5)); }
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
