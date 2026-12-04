@@ -269,6 +269,33 @@
                    [/(?:\bcsv\b|सीएसवी)/, "csv"],
                    [/(?:वर्ड|\bdocx\b|\bword\b)/, "docx"],
                    [/(?:तस्वीर|इमेज|चित्र|फोटो|\bimage\b|\bphoto\b)/, "image"]];
+  // The same for ten more languages. A request needs one make-verb (an imperative or
+  // "I want") and one format noun from this list; questions use other verb forms
+  // ("¿cómo hago…?", "как сделать…?") and so stay chat.
+  const W_ = w => `(?:^|[\\s,.!?¡¿"'(«:;])(?:${w})(?=$|[\\s,.!?:;"')»])`;
+  const ML_MAKE = new RegExp([
+    // Spanish, Portuguese, French, Indonesian, Turkish (Latin script, whole words)
+    W_("haz|hazme|házmelo|crea|créame|creame|genera|genérame|prepara|prepárame|dibuja|dibújame|quiero|necesito|faz|faça|faca|faz-me|crie|cria|gere|gera|prepare|desenhe|desenha|quero|preciso|fais|fais-moi|crée|crée-moi|cree|créer|génère|genere|prépare|prepare-moi|dessine|dessine-moi|je veux|buat|buatkan|bikin|bikinin|bikinkan|siapkan|gambarkan|tolong buat|saya mau|aku mau|yap|yapar mısın|oluştur|olustur|hazırla|hazirla|çiz|ciz|üret|uret|istiyorum"),
+    // Russian
+    "(?:сделай|сделайте|создай|создайте|подготовь|сгенерируй|нарисуй|сформируй|хочу|нужен|нужна|нужно)",
+    // Arabic
+    "(?:اعمل|اعملي|اصنع|أنشئ|انشئ|سوي|سوّي|جهز|جهّز|حضر|حضّر|ارسم|ولد|ولّد|أريد|اريد|ابغى|أبغى|عايز|اكتب لي)",
+    // Urdu
+    "(?:بناؤ|بنا دو|بنادو|بنائیں|بنا دیں|تیار کرو|تیار کریں|چاہیے|بنا کر دو)",
+    // Bengali
+    "(?:বানাও|বানিয়ে দাও|তৈরি করো|তৈরি কর|তৈরি করুন|বানান|আঁকো|চাই)",
+    // Chinese
+    "(?:做一个|做个|做一份|做成|帮我做|给我做|生成|制作|创建|画一张|画一幅|画个|我要|我想要)"
+  ].join("|"), "i");
+  const ML_NOUN = [
+    [/(?:excel|xlsx|hoja de c[aá]lculo|planilha|tableur|feuille de calcul|lembar kerja|elektronik tablo|таблиц[уаы]?|эксель|экселе?|إكسل|اكسل|جدول بيانات|ایکسل|এক্সেল|স্প্রেডশিট|表格|电子表格)/i, "xlsx"],
+    [/(?:\bcsv\b|سي اس في)/i, "csv"],
+    [/(?:\bdocx\b|documento (?:de )?word|document word|dokumen word|word belgesi|ворд|документ word|ملف وورد|وورد|ورڈ|ওয়ার্ড|word文档|word 文档)/i, "docx"],
+    [/(?:\bpdf\b|пдф|بي دي إف|بي دي اف|پی ڈی ایف|পিডিএফ)/i, "pdf"],
+    [/(?:\bzip\b|архив|ملف مضغوط|压缩包)/i, "zip"],
+    [/(?:imagen|imagem|image|dessin|gambar|foto|resim|görsel|gorsel|картинк[уа]|изображени[ея]|рисунок|صورة|صوره|رسمة|تصویر|ছবি|图片|图像|插画)/i, "image"]
+  ];
+
   // A picture word inside a web-page instruction is CSS, not a photograph.
   const CODE_CTX = /\b(?:html|css|js|javascript|react|vue|svelte|button|header|footer|navbar|div|span|class|classname|style|stylesheet|selector|tailwind|bootstrap|component|element|page|website|site|landing|hero|section)\b/;
 
@@ -285,6 +312,10 @@
     const hiLow = t.toLowerCase();
     if (HI_MAKE.test(hiLow)) for (const [re, tool] of HI_NOUN)
       if (re.test(hiLow)) return { tool, prompt: t };
+    // "I want to know / understand…" is a question, not an order.
+    const ML_ASK = /(?:saber|entender|aprender|conocer|savoir|comprendre|apprendre|знать|понять|узнать|أعرف|اعرف|أفهم|افهم|知道|了解|明白|bilmek|öğrenmek|ogrenmek|anlamak|tahu|tau|mengerti|جاننا|سمجھنا|জানতে|বুঝতে)/i;
+    if (ML_MAKE.test(hiLow) && !ML_ASK.test(hiLow)) for (const [re, tool] of ML_NOUN)
+      if (re.test(hiLow) && !(tool === "image" && (o.imageNow || (o.hasImage && !/(?:dibuja|desenh|dessine|gambarkan|çiz|ciz|нарисуй|ارسم|আঁকো|画)/i.test(hiLow))))) return { tool, prompt: t };
 
     const low = t.toLowerCase().replace(/^\s*(?:please|pls|hey|hi|ok|okay|now)[,\s]+/, "").replace(/^\s*(?:can|could|would)\s+you\s+(?:please\s+)?/, "");
     if (!t) return { tool: "chat" };
@@ -316,6 +347,14 @@
     if (objectOf(low, "(?:\\.?pdf)")) return { tool: "pdf", prompt: t };
     if (objectOf(low, "(?:\\.?zip|zip file|zip archive|archive)") || (/^\s*zip\b/.test(low) && !/\bzip\s*code/.test(low)))
       return { tool: "zip", prompt: t };
+    // With a photo attached, a plain command about what is IN it is an edit too:
+    // "remove the man on the left", "make it look like night". Not when it is about
+    // code, text or a problem in a screenshot, which the chat model should answer.
+    if (o.hasImage && !CODE_CTX.test(low) &&
+        /^(?:remove|erase|delete|add|put|replace|swap|turn|make|change|recolou?r|colou?r|brighten|darken|blur|sharpen|restore|colori[sz]e)\b/.test(low) &&
+        !/\b(?:error|bug|code|text|typo|grammar|spelling|translate|summar|explain|wrong|formula|equation|question|answer|list|table|email|message|notes?|calendar|reminder|memory)\b/.test(low) &&
+        !/\bto\s+(?:my|our|the)\s+(?!photo|picture|image|pic|background)/.test(low))
+      return { tool: "edit-image", reason: "editing an attached picture" };
     if (!o.imageNow && objectOf(low, IMAGE_NOUN)) return { tool: "image", prompt: t };
     if (!o.imageNow && /^(?:draw|illustrate|sketch)\s+(?:me\s+)?(?:a|an|the)?\s*\w/.test(low) && !/\b(?:in|using|with)\s+(?:html|css|js|javascript|react|svg|code)\b/.test(low))
       return { tool: "image", prompt: t };
@@ -422,15 +461,37 @@
     return zip(files);
   }
 
+  // Right-to-left scripts: Hebrew, Arabic (with Urdu and Persian letters) and their presentation forms.
+  const RTL_CH = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/g;
+  const LTR_CH = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF\u0900-\u097F\u4E00-\u9FFF]/g;
+  function isRtl(t) {
+    const r = (String(t || "").match(RTL_CH) || []).length;
+    if (!r) return false;
+    return r >= (String(t).match(LTR_CH) || []).length;
+  }
+  function rtlLang(t) {
+    const s = String(t || "");
+    if (/[\u0590-\u05FF]/.test(s)) return "he-IL";
+    if (/[\u0679\u0688\u0691\u06BA\u06BE\u06C1\u06D2]/.test(s)) return "ur-PK";
+    if (/[\u067E\u0686\u0698\u06AF\u06CC]/.test(s)) return "fa-IR";
+    return "ar-SA";
+  }
+
   function docx(opts) {
     const o = opts || {};
     // Direct formatting rather than named styles, so no styles.xml part is needed.
-    const run = (t, sz, bold, mono) =>
-      `<w:r><w:rPr>${bold ? "<w:b/>" : ""}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>` +
-      (mono ? `<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>` : "") +
-      `</w:rPr><w:t xml:space="preserve">${xmlEsc(t)}</w:t></w:r>`;
-    const para = (t, sz, bold, mono, indent) =>
-      `<w:p><w:pPr>${indent ? `<w:ind w:left="${indent}"/>` : ""}<w:spacing w:after="120"/></w:pPr>${t ? run(t, sz, bold, mono) : ""}</w:p>`;
+    // Arabic, Urdu, Persian and Hebrew read right to left: such a paragraph is marked bidi,
+    // its runs rtl, so Word lays it out from the right and keeps punctuation in place.
+    const run = (t, sz, bold, mono) => {
+      const r = !mono && isRtl(t);
+      return `<w:r><w:rPr>${mono ? `<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>` : ""}${bold ? "<w:b/><w:bCs/>" : ""}` +
+        `<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>${r ? `<w:rtl/><w:lang w:bidi="${rtlLang(t)}"/>` : ""}` +
+        `</w:rPr><w:t xml:space="preserve">${xmlEsc(t)}</w:t></w:r>`;
+    };
+    const para = (t, sz, bold, mono, indent) => {
+      const r = !mono && isRtl(t);
+      return `<w:p><w:pPr>${r ? "<w:bidi/>" : ""}<w:spacing w:after="120"/>${indent ? `<w:ind w:${r ? "right" : "left"}="${indent}"/>` : ""}</w:pPr>${t ? run(t, sz, bold, mono) : ""}</w:p>`;
+    };
 
     let body = "";
     if (o.title) body += para(o.title, 40, true);
@@ -483,6 +544,42 @@
     return lines.map(l => [l]);
   }
 
+
+  /* ---------- PDF from page pictures ----------
+     For scripts the built-in fonts cannot draw (Arabic, Hindi, Chinese and the rest), the page
+     drawing the phone's browser already does — joining, conjuncts, right to left — becomes the PDF:
+     each page is one JPEG. Text in it is a picture, so it can't be selected or searched. */
+  function pdfImages(opts) {
+    const o = opts || {}, pagesIn = o.pages || [];
+    const PW = 595.28, PH = 841.89;
+    const enc = str => { const a = new Uint8Array(str.length); for (let i = 0; i < str.length; i++) a[i] = str.charCodeAt(i) & 0xff; return a; };
+    const parts = []; let len = 0; const offsets = [];
+    const push = a => { if (typeof a === "string") a = enc(a); parts.push(a); len += a.length; };
+    const n = 3 + pagesIn.length * 3;
+    push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    const kids = pagesIn.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
+    offsets[1] = len; push("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+    offsets[2] = len; push(`2 0 obj\n<< /Type /Pages /Kids [${kids}] /Count ${pagesIn.length} >>\nendobj\n`);
+    pagesIn.forEach((pg, i) => {
+      const pid = 3 + i * 3, cid = pid + 1, iid = pid + 2;
+      offsets[pid] = len;
+      push(`${pid} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${iid} 0 R >> >> /Contents ${cid} 0 R >>\nendobj\n`);
+      const cs = `q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
+      offsets[cid] = len; push(`${cid} 0 obj\n<< /Length ${cs.length} >>\nstream\n${cs}\nendstream\nendobj\n`);
+      offsets[iid] = len;
+      push(`${iid} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpeg.length} >>\nstream\n`);
+      push(pg.jpeg); push("\nendstream\nendobj\n");
+    });
+    const xref = len;
+    let x = `xref\n0 ${n}\n0000000000 65535 f \n`;
+    for (let i = 1; i < n; i++) x += String(offsets[i] || 0).padStart(10, "0") + " 00000 n \n";
+    push(x);
+    push(`trailer\n<< /Size ${n} /Root 1 0 R /Info << /Producer (KC) >> >>\nstartxref\n${xref}\n%%EOF\n`);
+    const out = new Uint8Array(len); let p = 0;
+    for (const a of parts) { out.set(a, p); p += a.length; }
+    return out;
+  }
+
   // The PDF uses Type1 WinAnsi fonts, so anything above U+00FF becomes "?".
   // Devanagari, CJK and most non-Latin scripts cannot be rendered without an
   // embedded font, which this file deliberately does not carry.
@@ -494,7 +591,46 @@
     return false;
   }
 
-  const api = { pdf, zip, csv, xlsx, docx, rowsFrom, intent, blocks, wrap, widthOf, crc32, topicOf, pdfWouldLose };
+  /* ---------- email ---------- */
+  // A browser page cannot send mail, but it can open the phone's own mail app with the
+  // message filled in. emailOf spots a request to write one; emailParts splits the reply.
+  const ADDR = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+  function emailOf(text) {
+    const low = String(text || "").toLowerCase().trim();
+    if (!low) return null;
+    if (/^\s*(?:what|why|how|is|are|does|do|which|who|when|where|should)\b/.test(low) && !ADDR.test(String(text))) return null;
+    ADDR.lastIndex = 0;
+    const asks =
+      /\b(?:write|draft|send|compose|prepare|create|make|reply|respond|type)\b[^.?!]{0,40}\b(?:e-?mail|mail)\b/.test(low) ||
+      /\b(?:e-?mail|mail)\s+(?:to|for)\b/.test(low) ||
+      /^\s*(?:e-?mail)\s+\S/.test(low) ||
+      /\b(?:e-?mail|mail|ईमेल|मेल)\b[^.?!]{0,30}(?:likho|likh\s*do|bhejo|bhej\s*do|banao|bana\s*do|लिखो|भेजो|बनाओ)/.test(low);
+    if (!asks) return null;
+    if (/\b(?:e-?mail|mail)\s+(?:address|id|marketing|list|campaign|server|client|app|template)s?\b/.test(low) && !/\bto\s+\S+@/.test(low)) return null;
+    const to = (String(text).match(ADDR) || []).filter((v, i, a) => a.indexOf(v) === i);
+    return { to };
+  }
+  function emailParts(reply) {
+    let t = String(reply || "").replace(/^```[a-z]*\n?|\n?```\s*$/g, "").trim();
+    const m = /^[ \t>*_#-]*subject[*_]*\s*:[ \t]*[*_]*[ \t]*(.+)$/im.exec(t);
+    if (!m) return { subject: "", body: t };
+    const subject = m[1].replace(/[*_]+$/g, "").trim();
+    let body = t.slice(m.index + m[0].length).replace(/^\s*\n/, "").trim();
+    body = body.replace(/^[ \t>*_#-]*(?:body)[*_]*\s*:\s*/i, "").replace(/\*\*(.+?)\*\*/g, "$1");
+    return { subject, body };
+  }
+  function mailtoLink(to, subject, body) {
+    const q = [];
+    if (subject) q.push("subject=" + encodeURIComponent(subject));
+    if (body) q.push("body=" + encodeURIComponent(body.replace(/\r?\n/g, "\r\n")));
+    return "mailto:" + (to || []).map(encodeURIComponent).join(",") + (q.length ? "?" + q.join("&") : "");
+  }
+  function gmailLink(to, subject, body) {
+    return "https://mail.google.com/mail/?view=cm&fs=1" + (to && to.length ? "&to=" + encodeURIComponent(to.join(",")) : "") +
+      (subject ? "&su=" + encodeURIComponent(subject) : "") + (body ? "&body=" + encodeURIComponent(body) : "");
+  }
+
+  const api = { pdf, pdfImages, zip, csv, xlsx, docx, rowsFrom, intent, blocks, wrap, widthOf, crc32, topicOf, pdfWouldLose, isRtl, emailOf, emailParts, mailtoLink, gmailLink };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.KCTools = api;
 })(typeof window !== "undefined" ? window : globalThis);

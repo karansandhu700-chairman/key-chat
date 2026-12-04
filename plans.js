@@ -18,22 +18,30 @@ const KEY="kc-plan-v1";
    chat app, sells a one-time licence at $39 Standard / $79 Extended / $99 Premium, with model
    usage billed separately by the provider, and charges separately for cloud sync and for teams. */
 const TIERS=[
- {id:"free", name:"Free", price:{usd:0,inr:0}, kind:"", tag:"",
+ {id:"free", name:"Free", price:{usd:0,inr:0,eur:0,gbp:0,aed:0}, kind:"", tag:"",
   line:"Chat with the free models, or plug in your own API keys",
   has:["Free no-key models","Your own API keys, no markup","Unlimited chats on this device","Artifacts and plugins"],
   not:["Studio coding","Earn desk","Sync between devices"]},
- {id:"pro", name:"Pro licence", price:{usd:29,inr:2499}, kind:"once", tag:"Pay once",
+ {id:"pro", name:"Pro licence", price:{usd:29,inr:2499,eur:29,gbp:25,aed:109}, kind:"once", tag:"Pay once",
   line:"Buy the app once. Every update after that is included.",
   has:["Everything in Free","Studio: plan, build and spec","Pursue goal mode, 3 tasks at once","Earn desk: offers, leads, invoices","Unlimited plugins and MCP","Lifetime updates, no subscription"],
   not:[]},
- {id:"sync", name:"Sync", price:{usd:3,inr:249}, kind:"month", tag:"Optional",
+ {id:"sync", name:"Sync", price:{usd:3,inr:249,eur:3,gbp:3,aed:11}, kind:"month", tag:"Optional",
   line:"The only part with a real monthly cost: your chats on a server, not just this phone.",
   has:["Chats and settings on every device","Hosted backup, restorable if the phone is lost","Needs the Pro licence"],
   not:[]}
 ];
 
-function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)||"null"); if(d&&typeof d==="object") return Object.assign({pro:false,sync:false,cur:"USD",used:{}},d); }catch(e){}
-  return {pro:false,sync:false,cur:"USD",used:{}}; }
+/* Currency: what the buyer chose, else a guess from the phone's region. Prices are set per
+   currency at round local price points, not converted daily. */
+const CURS={USD:{k:"usd",sym:"$",loc:"en-US"},EUR:{k:"eur",sym:"€",loc:"de-DE"},GBP:{k:"gbp",sym:"£",loc:"en-GB"},INR:{k:"inr",sym:"₹",loc:"en-IN"},AED:{k:"aed",sym:"AED ",loc:"en-AE"}};
+const EURO=/^(AT|BE|CY|DE|EE|ES|FI|FR|GR|HR|IE|IT|LT|LU|LV|MT|NL|PT|SI|SK)$/;
+function guessCur(){ try{ const langs=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];
+  for(const l of langs){ const r=(String(l).split("-")[1]||"").toUpperCase(); if(!r) continue;
+    if(r==="IN") return "INR"; if(r==="GB") return "GBP"; if(r==="AE") return "AED"; if(EURO.test(r)) return "EUR"; return "USD"; } }catch(e){}
+  return "USD"; }
+function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)||"null"); if(d&&typeof d==="object"){ const o=Object.assign({pro:false,sync:false,used:{}},d); if(!CURS[o.cur]||!o.curSet) o.cur=guessCur(); return o; } }catch(e){}
+  return {pro:false,sync:false,cur:guessCur(),used:{}}; }
 let D=load();
 /* Licence check. Public key only: the matching private key never enters this repository. */
 const LIC_PUB={kty:"EC",crv:"P-256",x:"RW8W4T6wRp0ye1j511iMS05SH_MT6j92iXo8F5pjCTk",y:"CJDC-ipz4Ld6nEzlY9QoZ0sfXn8TuRFNqQQeFwAhQ2Q"};
@@ -55,6 +63,7 @@ verify(D.lic).then(p=>{ D.pro=!!p; D.licFor=p?p.n:""; if(!p) D.sync=false; save(
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} }
 function say(t){ try{ if(typeof toast==="function") toast(t); }catch(e){} }
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const tr=(k,...a)=>window.kcI18n?window.kcI18n.t(k,...a):a.reduce((s,v,i)=>s.replace("{"+(i+1)+"}",v),k);
 const q=(s,r)=>(r||document).querySelector(s);
 const today=()=>new Date().toISOString().slice(0,10);
 
@@ -75,19 +84,19 @@ css.textContent=`
 .pl-note{font-size:12px;color:var(--muted);line-height:1.5;margin:8px 0 0}
 .pl-why{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:13px;line-height:1.55}
 .pl-why b{display:block;margin-bottom:4px}
-.pl-seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;width:140px;margin:0 0 14px}
+.pl-seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;max-width:320px;margin:0 0 14px}
 .pl-seg button{flex:1;padding:7px 4px;border:0;background:none;color:var(--muted);font-size:13px;font-weight:600}
 .pl-seg button.on{background:var(--accent);color:var(--accentText)}
 .pl-card{border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 10px;background:var(--hover)}
 .pl-card.now{border-color:var(--accent)}
 .pl-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .pl-name{font-size:17px;font-weight:700}
-.pl-price{margin-left:auto;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.pl-price{margin-inline-start:auto;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
 .pl-per{font-size:12px;color:var(--muted);font-weight:400}
 .pl-line{color:var(--muted);font-size:13px;margin:5px 0 10px;line-height:1.45}
 .pl-has{list-style:none;padding:0;margin:0 0 12px}
-.pl-has li{font-size:13.5px;line-height:1.5;padding-left:20px;position:relative}
-.pl-has li:before{content:"";position:absolute;left:4px;top:7px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.pl-has li{font-size:13.5px;line-height:1.5;padding-inline-start:20px;position:relative}
+.pl-has li:before{content:"";position:absolute;inset-inline-start:4px;top:7px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .pl-has li.no{color:var(--muted)}
 .pl-has li.no:before{background:none;border:1px solid var(--muted);width:6px;height:6px}
 .pl-tag{font-size:11px;font-weight:700;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:1px 8px}
@@ -96,7 +105,7 @@ css.textContent=`
 .pl-use div{flex:1;border:1px solid var(--line);border-radius:12px;padding:10px}
 .pl-use b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
 .pl-use span{font-size:11.5px;color:var(--muted)}
-.pl-steps{margin:0 0 12px;padding-left:20px;font-size:13.5px;line-height:1.55}
+.pl-steps{margin:0 0 12px;padding-inline-start:20px;font-size:13.5px;line-height:1.55}
 .pl-code{display:flex;gap:8px;margin-top:10px}
 .pl-code input{flex:1;min-width:0;font:16px ui-monospace,monospace;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg,transparent);color:inherit}
 `;
@@ -118,9 +127,10 @@ const after=q("#earnNav")||q("#agentNav");
 if(after&&after.parentNode) after.parentNode.insertBefore(nav,after.nextSibling);
 nav.onclick=()=>{ open(); try{ if(typeof closeSide==="function") closeSide(); }catch(e){} };
 
+function money(t){ const c=CURS[D.cur]||CURS.USD; return c.sym+Number(t.price[c.k]||0).toLocaleString(c.loc); }
 function price(t){
   if(!t.price.usd) return "Free";
-  const v=D.cur==="INR"?"₹"+t.price.inr.toLocaleString("en-IN"):"$"+t.price.usd;
+  const v=money(t);
   return v;
 }
 /* Payments: the owner's Revolut link. The buyer enters the amount and their email in the note. */
@@ -129,16 +139,16 @@ function held(t){ return t.id==="free"?!D.pro:(t.id==="pro"?D.pro:D.sync&&D.pro)
 
 function render(){
   let h=`<div class="pl-why"><b>Why there is no monthly fee for the models</b>KC never resells model usage. You use the free models, or your own API key at the provider's own price, with nothing added on top. So the app is what you buy, not the tokens — the same way TypingMind sells a one-time licence and leaves the API bill to you.</div>`;
-  h+=`<div class="pl-seg">${["USD","INR"].map(c=>`<button data-cur="${c}" class="${D.cur===c?"on":""}">${c}</button>`).join("")}</div>`;
+  h+=`<div class="pl-seg">${Object.keys(CURS).map(c=>`<button data-cur="${c}" class="${D.cur===c?"on":""}">${c}</button>`).join("")}</div>`;
   h+=`<div class="pl-use"><div><b>${usedToday("msgs")}</b><span>messages today</span></div>
       <div><b>${usedToday("studio")}</b><span>Studio steps today</span></div></div>`;
   h+=TIERS.map(t=>{
     const on=held(t);
-    const amt=D.cur==="INR"?"₹"+t.price.inr.toLocaleString("en-IN"):"$"+t.price.usd;
+    const amt=money(t);
     const btn = t.id==="free" ? (on?`<button class="btn ghost" disabled>Your plan</button>`:"")
-      : t.id==="pro" ? (D.pro?`<div class="pl-line">Licensed to ${esc(D.licFor||"you")}. Thank you.</div>`
-        : `<ol class="pl-steps"><li>Pay <b>${amt}</b> on Revolut (card, Apple Pay or Revolut).</li><li>Put <b>your email</b> in the payment note.</li><li>Your licence code arrives by email, usually within 24 hours. Paste it below.</li></ol>
-           <a class="btn" href="${esc(REVOLUT_LINK)}" target="_blank" rel="noopener">Pay ${amt} with Revolut</a>
+      : t.id==="pro" ? (D.pro?`<div class="pl-line">${tr("Licensed to {1}. Thank you.",esc(D.licFor||"you"))}</div>`
+        : `<ol class="pl-steps"><li>${tr("Pay {1} on Revolut (card, Apple Pay or Revolut).","<b>"+amt+"</b>")}</li><li>${tr("Put your email in the payment note.")}</li><li>Your licence code arrives by email, usually within 24 hours. Paste it below.</li></ol>
+           <a class="btn" href="${esc(REVOLUT_LINK)}" target="_blank" rel="noopener">${tr("Pay {1} with Revolut",amt)}</a>
            <div class="pl-code"><input id="plCode" placeholder="KC-…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Licence code"><button class="btn ghost" data-act="code">Activate</button></div>`)
       : `<button class="btn ghost" disabled>Coming later</button>`;
     return `<div class="pl-card${on?" now":""}">
@@ -148,13 +158,13 @@ function render(){
       <ul class="pl-has">${t.has.map(f=>`<li>${esc(f)}</li>`).join("")}${t.not.map(f=>`<li class="no">${esc(f)}</li>`).join("")}</ul>
       ${btn}</div>`;
   }).join("");
-  h+=`<p class="pl-note">One payment, yours for good: every update is included and there is never a fee for model usage. ₹2,499 is about what one month of ChatGPT Plus costs in India.</p>
+  h+=`<p class="pl-note">One payment, yours for good: every update is included and there is never a fee for model usage.${D.cur==="INR"?" ₹2,499 is about what one month of ChatGPT Plus costs in India.":""}</p>
       <p class="pl-note">Payment is by Revolut on Revolut's own secure page. Your licence code works on any device: paste it in again on a new phone.</p>`;
   q("#plansBody").innerHTML=h;
 }
 q("#plansBody").addEventListener("click",async e=>{
   const t=e.target.closest("[data-cur],[data-act]"); if(!t) return;
-  if(t.dataset.cur){ D.cur=t.dataset.cur; save(); render(); return; }
+  if(t.dataset.cur&&CURS[t.dataset.cur]){ D.cur=t.dataset.cur; D.curSet=true; save(); render(); return; }
   if(t.dataset.act==="code"){
     const code=(q("#plCode")||{}).value||"";
     const p=await verify(code);
