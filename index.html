@@ -1206,7 +1206,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
 <script src="vendor/marked.min.js"></script>
 <script src="vendor/purify.min.js"></script>
 <script src="vendor/highlight.min.js" defer></script>
-<script src="kc-tools.js?v=6"></script>
+<script src="kc-tools.js?v=7"></script>
 <script src="credential-vault.js?v=1"></script>
 <script>
 "use strict";
@@ -1290,7 +1290,14 @@ const PROVIDERS = Object.fromEntries([
 ]);
 const GROUPS = [["nokey","No key needed"],["free","Free keys"],["relay","Needs your relay (Ollama, OpenCode…)"],["paid","Paid or trial credits"],["local","Your own computer or server"]];
 const SEARCH_MODEL = {p:"groq", m:"groq/compound"};
-const IMAGE_ROUTES = [{p:"ovh", m:"stable-diffusion-xl-base-v10"}];
+/* Image models, best first. Each runs only if its provider is set up; OVH needs no key, so free users always get one. */
+const IMAGE_ROUTES = [
+  {p:"google",   kind:"gemini",   models:["gemini-3-pro-image-preview","gemini-2.5-flash-image"]},
+  {p:"openai",   kind:"openai",   models:["gpt-image-1.5","gpt-image-1"]},
+  {p:"xai",      kind:"plain",    models:["grok-2-image-1212"]},
+  {p:"together", kind:"together", models:["black-forest-labs/FLUX.1.1-pro","black-forest-labs/FLUX.1-schnell"]},
+  {p:"ovh",      kind:"plain",    models:["stable-diffusion-xl-base-v10"]}
+];
 const STT_ROUTES = [{p:"ovh", m:"whisper-large-v3-turbo"},{p:"groq", m:"whisper-large-v3-turbo"}];
 const VISION_RE = /(gemini|gemma-?[34]|vision|-vl|vl-|llama-4|scout|maverick|pixtral|mistral-(small|medium)|omni|gpt-4o|gpt-4\.1|gpt-5|qwen.*vl|nemotron.*vl|grok-4|claude)/i;
 const isVision = m => VISION_RE.test(m);
@@ -1636,21 +1643,64 @@ async function routeChat(messages, opts, onToken, signal){
     throw Object.assign(new Error(msg),{trail,fix:"key"});
   }
 }
-async function generateImage(prompt, signal){
+/* The image skill: a chat model writes the detailed prompt (any language in, English out), with the rule-based prompt as the fallback. */
+async function imagePrompt(said, plan, signal){
+  if(!window.KCTools?.IMAGE_SKILL) return plan.prompt;
+  const ctl=new AbortController(), stop=()=>ctl.abort(), tm=setTimeout(stop,9000); signal?.addEventListener("abort",stop);
+  try{
+    const r=await Promise.race([routeChat([{role:"system",content:KCTools.IMAGE_SKILL},{role:"user",content:said}],{vision:false,search:false},()=>{},ctl.signal),new Promise(res=>setTimeout(()=>res(null),9500))]);
+    const t=String(r?.text||"").replace(/^["'`\s]+|["'`\s]+$/g,"").replace(/^prompt:\s*/i,"");
+    return t.length>=20&&t.length<=1400&&!/cut off by the provider/.test(t) ? t : plan.prompt;
+  }catch(_){ return plan.prompt; }
+  finally{ clearTimeout(tm); signal?.removeEventListener("abort",stop); }
+}
+function imgDims(src){ return new Promise(res=>{ const i=new Image(); i.onload=()=>res([i.naturalWidth,i.naturalHeight]); i.onerror=()=>res([0,0]); i.src=src; }); }
+async function generateImage(said, signal){
   const trail=[], t0=performance.now();
-  for(const r of IMAGE_ROUTES.filter(r=>configured(r.p))){
+  const plan=window.KCTools?.imagePlan ? KCTools.imagePlan(said) : {prompt:said,shape:"square",hi:false,asked8k:false};
+  const prompt=await imagePrompt(said, plan, signal);
+  if(signal.aborted) throw Object.assign(new Error("Stopped."),{stopped:true,trail});
+  const sq=plan.shape==="square", tall=plan.shape==="portrait";
+  for(const r of IMAGE_ROUTES.filter(r=>configured(r.p))) for(const m of r.models){
     try{
-      const resp=await fetch(endpoint(r.p,"/images/generations"),{method:"POST",headers:authHeaders(r.p),signal,
-        body:JSON.stringify({model:r.m,prompt,n:1,size:"1024x1024",response_format:"b64_json"})});
-      if(!resp.ok) throw new Error(`${resp.status} ${await errText(resp)}`);
-      const j=await resp.json(); const b=j.data?.[0]?.b64_json, u=j.data?.[0]?.url;
-      if(!b && !u) throw new Error("no image returned");
-      const data = b ? await shrinkDataUrl("data:image/png;base64,"+b, 1024, .88) : u;
-      trail.push({p:r.p,m:r.m,ok:true,ms:Math.round(performance.now()-t0)});
-      return {data, meta:{p:r.p,provider:PROVIDERS[r.p].name,model:r.m,ms:Math.round(performance.now()-t0),failovers:trail.length-1,trail}};
-    }catch(err){ if(signal.aborted) throw Object.assign(new Error("Stopped."),{stopped:true,trail}); trail.push({p:r.p,m:r.m,ok:false,why:err instanceof TypeError?netWhy(err):err.message}); }
+      let out;
+      if(r.kind==="gemini"){
+        const imageConfig={aspectRatio:sq?"1:1":tall?"9:16":"16:9"}; if(/gemini-3/.test(m)) imageConfig.imageSize=plan.hi?"4K":"2K";
+        const resp=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:"POST",signal,
+          headers:{"Content-Type":"application/json","x-goog-api-key":S.keys.google.key},
+          body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:["IMAGE"],imageConfig}})});
+        if(!resp.ok) throw new Error(`${resp.status} ${await errText(resp)}`);
+        const j=await resp.json(); const part=(j.candidates?.[0]?.content?.parts||[]).find(x=>(x.inlineData||x.inline_data)?.data);
+        const d=part&&(part.inlineData||part.inline_data); if(!d) throw new Error("no image returned");
+        out="data:"+(d.mimeType||d.mime_type||"image/png")+";base64,"+d.data;
+      } else {
+        const body={model:m,prompt,n:1};
+        if(r.kind==="openai"){ body.size=sq?"1024x1024":tall?"1024x1536":"1536x1024"; body.quality="high"; }
+        else if(r.kind==="together"){ Object.assign(body, sq?{width:1440,height:1440}:tall?{width:816,height:1440}:{width:1440,height:816}); body.response_format="base64"; }
+        else { body.size="1024x1024"; body.response_format="b64_json"; }
+        const resp=await fetch(endpoint(r.p,"/images/generations"),{method:"POST",headers:authHeaders(r.p),signal,body:JSON.stringify(body)});
+        if(!resp.ok) throw new Error(`${resp.status} ${await errText(resp)}`);
+        const j=await resp.json(); const b=j.data?.[0]?.b64_json||j.data?.[0]?.base64, u=j.data?.[0]?.url;
+        if(!b && !u) throw new Error("no image returned");
+        out = b ? "data:image/png;base64,"+b : u;
+      }
+      /* Full size is kept (up to 4096 px); only the file format changes, to keep chats small. */
+      const data = out.startsWith("data:") ? await shrinkDataUrl(out, 4096, .93) : out;
+      const [w,h]=await imgDims(data);
+      trail.push({p:r.p,m,ok:true,ms:Math.round(performance.now()-t0)});
+      return {data, w, h, plan, prompt, meta:{p:r.p,provider:PROVIDERS[r.p].name,model:m,ms:Math.round(performance.now()-t0),failovers:trail.length-1,trail,prompt}};
+    }catch(err){ if(signal.aborted) throw Object.assign(new Error("Stopped."),{stopped:true,trail}); trail.push({p:r.p,m,ok:false,why:err instanceof TypeError?netWhy(err):err.message}); }
   }
   throw Object.assign(new Error("Image creation isn't available right now. Try again in a minute."),{trail});
+}
+/* What to tell the user under the picture: its real size, and how to get more when they asked for it. */
+function imageNote(r){
+  const size=r.w&&r.h?`${r.w} × ${r.h}`:"";
+  const big=Math.max(r.w||0,r.h||0), free=r.meta.p==="ovh";
+  let n=size?`**${size}**`:"";
+  if(r.plan.asked8k) n+=(n?". ":"")+"No image model makes 8K; a bigger file would only be stretched, with no new detail.";
+  if(r.plan.hi && big<3000) n+=(n?" ":"")+(free?"For 2K and 4K pictures, add a Google Gemini key in Settings, AI providers.":"This model's largest size.");
+  return n;
 }
 
 /* ============ Photo edits ============
@@ -1711,7 +1761,7 @@ async function photoText(msgs, signal){
 function toApi(msgs, ocr){
   const out=[]; out.push({role:"system",content:chiefSystem(msgs)+spd().sys});
   for(const m of msgs){
-    if(m.role==="assistant"){ if(m.content) out.push({role:"assistant",content:m.content}); else if(m.image) out.push({role:"assistant",content:"[I created an image for: "+(m.prompt||"")+"]"}); continue; }
+    if(m.role==="assistant"){ if(m.image) out.push({role:"assistant",content:"[I created an image for: "+(m.prompt||"")+"]"}); else if(m.content) out.push({role:"assistant",content:m.content}); continue; }
     let text=m.content||""; const docs=(m.att||[]).filter(a=>a.kind==="doc");
     if(docs.length) text=docs.map(d=>`[Attached file: ${d.name}]\n${d.text}`).join("\n\n")+"\n\n"+text;
     const imgs=(m.att||[]).filter(a=>a.kind==="img"&&a.data);
@@ -1754,7 +1804,7 @@ function msgHtml(m,i,last){
   }
   let body;
   if(m.error) body=`<div class="err">${esc(m.error)}</div>${m.fix==="key"&&window.kcPhone&&!kcPhone.ready?`<div class="fixit"><p>The free shared servers are busy or blocking requests right now. <b>KC's own model</b> runs on this phone with no server and no key, so it always answers: a one-time ${(kcPhone.SIZES[kcPhone.size]||{}).mb||1426} MB download, then it works offline.</p><button class="btn" data-phoneget type="button">Use KC's own model</button> <button class="btn ghost" data-kcsetup type="button">Add a free key (1 min)</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.fix==="key"&&window.kcPhone?.ready?`<div class="fixit"><p>KC's own model is on this phone. Try again and it will answer if the free servers are still busy. A free key of your own stops this happening.</p><button class="btn" data-regen type="button">Try again</button> <button class="btn ghost" data-kcsetup type="button">Add a free key (1 min)</button></div>`:""}${m.fix==="key"&&!window.kcPhone?`<div class="fixit"><p>A free key of your own fixes this for good: it is yours alone, so nobody else can use it up. KC never adds a charge on top of it &mdash; you pay the provider directly, or nothing at all on their free tier.</p><p class="fixit-h">Free, no card needed: <b>Groq</b>, <b>Google Gemini</b>, <b>Cerebras</b>.</p><button class="btn" data-settings type="button">Add a free key</button> <button class="btn ghost" data-regen type="button">Try again</button></div>`:""}${m.trail&&m.trail.length?`<details class="trail" open><summary>What was tried</summary>${m.trail.map(t=>`<div>✗ ${esc(PROVIDERS[t.p]?.name||t.p)} · ${esc(t.m)} · ${esc(t.why||"")}</div>`).join("")}</details>`:""}`;
-  else if(m.image) body=`<img class="genimg" src="${m.image}" alt="${esc(m.prompt||"Generated image")}">${m.content?`<div class="b">${md(m.content)}</div>`:""}${metaHtml(m)}`;
+  else if(m.image) body=`<img class="genimg" src="${m.image}" alt="${esc(m.prompt||"Generated image")}">${m.content?`<div class="b">${md(m.content)}</div>`:""}<button class="btn filedl" data-imgdl="${i}" type="button">Download full size</button>${metaHtml(m)}`;
   else if(m.file) body=`<div class="b">${md(m.content)}</div>${m.file.b64?`<button class="btn filedl" data-dl="${i}" type="button">Download ${esc(m.file.name)}</button>`:`<div class="muted">${esc(m.file.name)} was saved to your downloads.</div>`}${metaHtml(m)}`;
   else body=`<div class="b">${md(m.content)}</div>${mailBtns(m)}${metaHtml(m)}`;
   const asChat = (m.tool && m.tool!=="chat" && !m.error) ? `<button class="lnk aschat" data-aschat="${i}" type="button">Answer in chat instead</button>` : "";
@@ -2001,7 +2051,7 @@ async function answer(c, want){
         + (f.swapped === "pictured" ? "\n\nThe pages are drawn as pictures so every letter shows correctly, which means the text in this PDF can't be selected or searched. Ask for a Word file if you need to edit it." : "");
       ai.meta = f.meta;
     }
-    else if(imagePrompt){ const r=await generateImage(imagePrompt, ctl.signal); ai.image=r.data; ai.prompt=imagePrompt; ai.meta=r.meta; }
+    else if(imagePrompt){ const r=await generateImage(imagePrompt, ctl.signal); ai.image=r.data; ai.prompt=imagePrompt; ai.meta=r.meta; const note=imageNote(r); if(note) ai.content=note; }
     else{
       const vision=c.msgs.some(m=>(m.att||[]).some(a=>a.kind==="img"&&a.data));
       try{ await Promise.race([libPrime(c.msgs.slice(0,-1)),new Promise(r=>setTimeout(r,2500))]); }catch(_){ libAuto=null; }
@@ -2405,6 +2455,7 @@ document.addEventListener("click",async e=>{
   const cp=t.closest("[data-copy]"); if(cp){ const m=curChat()?.msgs[+cp.dataset.copy]; try{ await navigator.clipboard.writeText(m.content||m.prompt||m.error||""); toast("Copied"); }catch{ toast("Couldn't copy"); } return; }
   const ar=t.closest("[data-art]"); if(ar){ const [ai,ak]=ar.dataset.art.split(":"); openArtifact(+ai,+ak); return; }
   const sp=t.closest("[data-speak]"); if(sp){ speak(+sp.dataset.speak); return; }
+  const idl=t.closest("[data-imgdl]"); if(idl){ const m=curChat()?.msgs[+idl.dataset.imgdl]; if(m?.image){ fetch(m.image).then(r=>r.blob()).then(async b=>saveBlob(new Uint8Array(await b.arrayBuffer()),"kc-image-"+Date.now()+(/png/.test(b.type)?".png":".jpg"),b.type||"image/jpeg")).catch(e=>toast("Couldn't save: "+e.message)); } return; }
   const sh=t.closest("[data-share]"); if(sh){ shareMsg(+sh.dataset.share); return; }
   const ed=t.closest("[data-edit]"); if(ed){ if(busy) return; const i=+ed.dataset.edit, m=curChat()?.msgs[i]; if(!m) return;
     editIdx=i; input.value=m.content||""; $("#editing").classList.remove("hidden"); autosize(); updateSend(); input.focus(); return; }
