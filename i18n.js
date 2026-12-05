@@ -138,6 +138,8 @@ for(const l of Object.keys(D)){ PAT[l]=Object.keys(D[l]).filter(k=>k.includes("{
   return {re:new RegExp("^"+esc(a)+"(.+?)"+esc(b)+"$"), to:D[l][k]}; }); }
 
 function pick(){
+  /* ?lang=xx from a landing page picks the language and remembers it */
+  try{ const q=new URLSearchParams(location.search).get("lang"); if(q&&(q==="en"||D[q])){ localStorage.setItem("kc-lang",q); return q; } }catch(e){}
   try{ const s=localStorage.getItem("kc-lang"); if(s&&(s==="en"||D[s])) return s; }catch(e){}
   const langs=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||"en"];
   for(const l of langs){ const c=String(l).slice(0,2).toLowerCase(); if(c==="en") return "en"; if(D[c]) return c; }
