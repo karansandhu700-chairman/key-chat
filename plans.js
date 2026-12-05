@@ -117,6 +117,7 @@ css.textContent=`
 .dot.g{background:#2ea043}.dot.y{background:#e5a50a}
 .pw-ai p{margin:8px 0 0;color:var(--muted)}
 .pw-cta{display:block;width:100%;box-sizing:border-box;text-align:center;border:0;border-radius:999px;padding:16px;font-size:17px;font-weight:700;background:var(--text,#111);color:var(--bg,#fff);text-decoration:none}
+.pw-paid{display:block;text-align:center;margin:10px 0 0;padding:14px;border:2px solid var(--text,#111);border-radius:999px;font-weight:700;color:inherit;text-decoration:none}
 .pw-fine{text-align:center;font-size:12.5px;color:var(--muted);margin:10px 0 12px}
 .pw-pay .pl-steps{margin-bottom:12px}
 .pw-foot{margin-top:18px}
@@ -174,6 +175,14 @@ function price(t){
 }
 /* Payments: the owner's Revolut link. The buyer enters the amount and their email in the note. */
 const REVOLUT_LINK="https://revolut.me/kittiz0f9";
+/* After paying, the buyer emails the owner; the inbox agent prepares the licence reply from it. */
+const OWNER_MAIL=""; /* set to the sales inbox to show the "I've paid" button */
+function paidMail(t,amt){
+  const plan=t.kind==="year"?"yearly":"monthly";
+  const sub="KC Pro paid: "+plan+" "+amt;
+  const body="I paid "+amt+" on Revolut for KC Pro ("+plan+").\n\nName on the payment: \nEmail for the licence code: \n";
+  return "mailto:"+OWNER_MAIL+"?subject="+encodeURIComponent(sub)+"&body="+encodeURIComponent(body);
+}
 function held(t){ return t.id==="free"?!D.pro:(t.id==="pro"||t.id==="proyear")?D.pro&&t.id===(D.licYear?"proyear":"pro"):D.sync&&D.pro; }
 function daysLeft(){ if(!D.licUntil) return Infinity; return Math.ceil((new Date(D.licUntil+"T23:59:59")-new Date())/864e5); }
 
@@ -214,7 +223,9 @@ function render(){
   if(!D.pro||left<=5){
     if(PAYING){
       h+=`<div class="pw-pay"><ol class="pl-steps"><li>${tr("Pay {1} on Revolut (card, Apple Pay or Revolut).","<b>"+amt+"</b>")}</li><li>${tr("Put your email in the payment note.")}</li><li>${tr("Your licence code arrives by email, usually within 24 hours. Paste it below.")}</li></ol>
-        <a class="pw-cta" href="${esc(REVOLUT_LINK)}" target="_blank" rel="noopener">${tr("Pay {1} with Revolut",amt)}</a></div>`;
+        <a class="pw-cta" href="${esc(REVOLUT_LINK)}" target="_blank" rel="noopener">${tr("Pay {1} with Revolut",amt)}</a>
+        ${OWNER_MAIL?`<a class="pw-paid" href="${esc(paidMail(t,amt))}">${tr("I've paid: send my details")}</a>
+        <p class="pw-fine">${tr("Tap this after paying. It opens an email with your plan filled in, so your code is sent faster.")}</p>`:""}</div>`;
     } else {
       h+=`<button class="pw-cta" data-act="pay">${tr("Upgrade for {1}",amt+(t.kind==="year"?" / "+tr("year"):" / "+tr("month")))}</button>`;
     }
