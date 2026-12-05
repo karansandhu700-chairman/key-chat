@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Noor Bakery – fresh every morning (sample site)</title>
+<meta name="description" content="A sample one-page shop website made with KC. Fresh cakes, breads and sweets, order on WhatsApp.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#2a1a12;--mut:#7a6559;--cream:#fff8ef;--card:#fff;--rose:#c8553d;--gold:#f2a541;--line:#efe2d3}
+body{font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--cream);-webkit-font-smoothing:antialiased}
+.sample{background:var(--ink);color:#fff;text-align:center;font-size:13px;padding:8px 14px}
+.sample a{color:var(--gold);font-weight:700}
+header{padding:56px 22px 40px;text-align:center;background:radial-gradient(120% 90% at 50% 0,#ffe3c4 0,var(--cream) 70%)}
+.logo{width:76px;height:76px;border-radius:50%;margin:0 auto 16px;background:var(--rose);color:#fff;display:flex;align-items:center;justify-content:center;font:800 30px Georgia,serif;box-shadow:0 8px 24px rgba(200,85,61,.3)}
+h1{font:800 clamp(34px,8vw,52px)/1.05 Georgia,serif;letter-spacing:-.02em}
+.tag{color:var(--mut);font-size:18px;margin:10px 0 24px}
+.open{display:inline-block;font-size:13px;font-weight:700;color:#1d7a46;background:#e3f5ea;border-radius:999px;padding:4px 12px;margin-bottom:22px}
+.btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;border-radius:999px;padding:14px 22px}
+.wa{background:#25d366;color:#fff}.call{background:var(--card);color:var(--ink);border:2px solid var(--ink)}
+main{max-width:720px;margin:0 auto;padding:0 18px 60px}
+h2{font:800 26px Georgia,serif;margin:44px 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;text-align:center}
+.emo{font-size:44px;line-height:1.2}
+.item b{display:block;margin-top:6px}
+.item span{color:var(--rose);font-weight:800}
+.note{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.row{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:8px 0}
+.row:last-child{border:0}
+.rev{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:10px}
+.stars{color:var(--gold);letter-spacing:2px}
+.map{display:block;text-align:center;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;font-weight:700}
+footer{text-align:center;color:var(--mut);font-size:13px;padding:30px 18px 90px}
+.float{position:fixed;right:16px;bottom:18px;width:60px;height:60px;border-radius:50%;background:#25d366;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.25);text-decoration:none;font-size:28px}
+</style>
+</head>
+<body>
+<div class="sample">Sample website made with KC. Want one like this for your business? <a href="../../offers.html">See prices</a></div>
+<header>
+  <div class="logo">N</div>
+  <h1>Noor Bakery</h1>
+  <p class="tag">Fresh cakes, breads and sweets. Baked every morning.</p>
+  <div class="open">● Open today 8 am – 9 pm</div>
+  <div class="btns">
+    <a class="btn wa" href="#order">💬 Order on WhatsApp</a>
+    <a class="btn call" href="#order">📞 Call us</a>
+  </div>
+</header>
+<main>
+  <h2>Today's favourites</h2>
+  <div class="grid">
+    <div class="item"><div class="emo">🎂</div><b>Chocolate truffle cake</b><span>₹650 / kg</span></div>
+    <div class="item"><div class="emo">🥐</div><b>Butter croissant</b><span>₹60</span></div>
+    <div class="item"><div class="emo">🍞</div><b>Whole wheat bread</b><span>₹55</span></div>
+    <div class="item"><div class="emo">🧁</div><b>Cupcakes, box of 6</b><span>₹240</span></div>
+    <div class="item"><div class="emo">🍪</div><b>Atta cookies, 500 g</b><span>₹180</span></div>
+    <div class="item"><div class="emo">🥧</div><b>Fruit tart</b><span>₹90</span></div>
+  </div>
+
+  <h2 id="order">Order in 3 taps</h2>
+  <div class="note">
+    <div class="row"><span>1. Tap WhatsApp</span><span>💬</span></div>
+    <div class="row"><span>2. Send what you want and when</span><span>📝</span></div>
+    <div class="row"><span>3. Pick up or get it delivered</span><span>🛵</span></div>
+  </div>
+
+  <h2>Custom cakes</h2>
+  <div class="note">Birthdays, weddings, anniversaries. Send a photo of the cake you like and your date. We reply with a price within an hour. Order 2 days before.</div>
+
+  <h2>What customers say</h2>
+  <div class="rev"><div class="stars">★★★★★</div>"Best truffle cake in town. Ordered on WhatsApp, ready in an hour."</div>
+  <div class="rev"><div class="stars">★★★★★</div>"Fresh bread every morning, the croissants sell out by 11."</div>
+
+  <h2>Find us</h2>
+  <a class="map" href="#order">📍 Main Market, near the clock tower<br><small style="font-weight:400;color:var(--mut)">Tap for directions</small></a>
+</main>
+<footer>Noor Bakery is a sample business. This page shows what a KC one-page website looks like.<br>Made with KC · <a href="../../offers.html">Get your own from ₹5,999</a></footer>
+<a class="float" href="#order" aria-label="Order on WhatsApp">💬</a>
+</body>
+</html>
