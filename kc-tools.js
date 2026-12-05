@@ -630,7 +630,33 @@
       (subject ? "&su=" + encodeURIComponent(subject) : "") + (body ? "&body=" + encodeURIComponent(body) : "");
   }
 
-  const api = { pdf, pdfImages, zip, csv, xlsx, docx, rowsFrom, intent, blocks, wrap, widthOf, crc32, topicOf, pdfWouldLose, isRtl, emailOf, emailParts, mailtoLink, gmailLink };
+  /* Image skill: turns a short request ("a cat") into a prompt an image model draws well,
+     and reads the shape and size the user wants. Rules only, so it works with every model,
+     offline included; KC also asks a chat model to write a richer prompt when one answers. */
+  const IMG_LEAD = /^\s*(?:please\s+|kc,?\s+)?(?:can you\s+|could you\s+)?(?:create|make|generate|draw|design|paint|render|give me|show me)\s+(?:me\s+)?(?:an?\s+|the\s+|some\s+)?(?:(?:4k|8k|hd|high[- ]?res|realistic|photo-?realistic|beautiful|nice|cool)\s+)*(?:image|picture|photo(?:graph)?|pic|illustration|drawing|artwork|art|wallpaper|poster|logo|icon)s?\s+(?:of|showing|with|for|about)\s+/i;
+  const IMG_ART = /\b(logo|icon|illustration|cartoon|anime|manga|painting|watercolou?r|oil paint|sketch|drawing|3d|render|pixel art|vector|flat design|comic|clip ?art|minimalist|line art|sticker|emoji|mascot|infographic|poster)\b/i;
+  function imagePlan(raw) {
+    const said = String(raw || "").trim();
+    const low = said.toLowerCase();
+    const subject = said.replace(IMG_LEAD, "").replace(/\s+/g, " ").replace(/[.\s]+$/, "") || said;
+    const shape = /\b(portrait|vertical|story|stories|reel|reels|tiktok|shorts|phone wallpaper|mobile wallpaper|poster|9:16|4:5|2:3|3:4)\b/i.test(low) ? "portrait"
+      : /\b(landscape|wide|widescreen|banner|cover|header|thumbnail|youtube|desktop wallpaper|wallpaper|panorama|panoramic|16:9|3:2|21:9)\b/i.test(low) ? "landscape" : "square";
+    const hi = /\b(4k|8k|uhd|ultra[- ]?hd|high[- ]?res(olution)?|hi[- ]?res|print|full[- ]?hd|1080p|2k)\b/i.test(low);
+    const asked8k = /\b8k\b/i.test(low);
+    const logo = /\b(logo|icon|mascot|sticker|emoji)\b/i.test(low);
+    const style = logo ? "logo" : IMG_ART.test(low) ? "art" : "photo";
+    const wantsText = /["“”'‘’«»].+["“”'‘’«»]|\b(that says|saying|with (?:the )?(?:text|words|title|name)|written|caption|headline)\b/i.test(said);
+    const look = style === "photo"
+      ? "Professional photograph, photorealistic, natural light, accurate colours, sharp focus, fine detail and realistic textures, balanced composition, shot on a full-frame camera with a prime lens, shallow depth of field."
+      : style === "logo"
+        ? "Clean professional design, simple bold shapes, centred on a plain background, crisp vector edges, balanced spacing, works at small sizes."
+        : "High quality, clean composition, rich detail, crisp edges, harmonious colours, professional finish.";
+    const prompt = (subject + ". " + look + (wantsText ? " Spell any text exactly as written." : " No text, letters or watermark.")).slice(0, 900);
+    return { subject, prompt, shape, hi, asked8k, style };
+  }
+  const IMAGE_SKILL = "You write prompts for image models. Turn the user's request into ONE detailed prompt in English. Keep their subject, their style and any words they want shown, exactly. Add what a top photographer or designer would decide: subject details, setting, composition and camera angle, lighting, colour palette, mood, and the medium (for photos: camera and lens; otherwise the art style they asked for, or the best one for the job). No text in the image unless they asked for it. Under 90 words. Reply with the prompt only, no quotes, no preamble.";
+
+  const api = { pdf, pdfImages, zip, csv, xlsx, docx, rowsFrom, intent, blocks, wrap, widthOf, crc32, topicOf, pdfWouldLose, isRtl, emailOf, emailParts, mailtoLink, gmailLink, imagePlan, IMAGE_SKILL };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.KCTools = api;
 })(typeof window !== "undefined" ? window : globalThis);

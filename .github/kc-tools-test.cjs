@@ -269,5 +269,21 @@ ok(skillReadme.includes("does not fetch third-party skill files") && skillReadme
   const langs = Object.keys(D);
   if (!bad.length && langs.length >= 13) pass++; else { fail++; console.log("FAIL  i18n dictionaries", langs.length, bad.slice(0, 5)); }
 }
+
+/* ---------- image skill ---------- */
+{
+  const P = T.imagePlan;
+  const a = P("create an image of a sunset over the mountains");
+  ok(a.subject === "a sunset over the mountains", "imagePlan strips the ask: " + a.subject);
+  ok(a.style === "photo" && /photorealistic/i.test(a.prompt) && /No text/.test(a.prompt) && a.shape === "square" && !a.hi, "imagePlan photo defaults");
+  ok(P("make a 4k wallpaper of a city at night").hi && P("make a 4k wallpaper of a city at night").shape === "landscape", "imagePlan 4k wallpaper is wide and hi-res");
+  ok(P("instagram story image of a coffee cup, vertical").shape === "portrait", "imagePlan story is portrait");
+  ok(P("design a logo for Noor Bakery").style === "logo", "imagePlan logo style");
+  ok(P("a watercolor painting of a fox").style === "art", "imagePlan art style");
+  ok(/exactly as written/.test(P('a poster that says "Grand Opening"').prompt), "imagePlan keeps wanted text");
+  ok(P("draw me an 8k picture of a lion").asked8k, "imagePlan notices 8k");
+  ok(P("ارسم صورة قطة").prompt.startsWith("ارسم صورة قطة"), "imagePlan leaves other languages to the chat model");
+  ok(typeof T.IMAGE_SKILL === "string" && T.IMAGE_SKILL.length > 100, "IMAGE_SKILL exists");
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
