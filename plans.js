@@ -2,8 +2,11 @@
 
    KC does not resell model usage: every user pays their own provider, or uses the free
    no-key models. So there is no margin on tokens, and the money has to come from the app itself.
-   That means a one-time licence for the software, and a small monthly charge only for the one
-   thing that genuinely costs money every month — hosted sync and backup on the Worker.
+   That means a small monthly (or yearly) Pro plan for the app itself, plus an optional monthly
+   charge for hosted sync and backup on the Worker.
+
+   Each code carries an expiry date (x, YYYY-MM-DD): 31 days for monthly, 366 for yearly.
+   Codes without x are lifetime licences sold earlier, and keep working.
 
    PAYMENT. The buyer pays on Revolut, puts their email in the payment note, and gets a licence code
    by email. A code is a payload signed with an ECDSA P-256 private key that only the owner holds;
@@ -22,9 +25,13 @@ const TIERS=[
   line:"Chat with the free models, or plug in your own API keys",
   has:["Free no-key models","Your own API keys, no markup","Unlimited chats on this device","Artifacts and plugins"],
   not:["Studio coding","Earn desk","Sync between devices"]},
- {id:"pro", name:"Pro licence", price:{usd:29,inr:2499,eur:29,gbp:25,aed:109}, kind:"once", tag:"Pay once",
-  line:"Buy the app once. Every update after that is included.",
-  has:["Everything in Free","Studio: plan, build and spec","Pursue goal mode, 3 tasks at once","Earn desk: offers, leads, invoices","Unlimited plugins and MCP","Lifetime updates, no subscription"],
+ {id:"pro", name:"Pro", price:{usd:5,inr:299,eur:5,gbp:4,aed:19}, kind:"month", tag:"Monthly",
+  line:"Everything KC can do, for less than a coffee a month.",
+  has:["Everything in Free","Studio: plan, build and spec","Pursue goal mode, 3 tasks at once","Earn desk: offers, leads, invoices","Unlimited plugins and MCP","Every new feature while you are subscribed"],
+  not:[]},
+ {id:"proyear", name:"Pro yearly", price:{usd:49,inr:2999,eur:49,gbp:39,aed:179}, kind:"year", tag:"2 months free",
+  line:"The same Pro, paid once a year.",
+  has:["Everything in Pro","Two months free compared with monthly"],
   not:[]},
  {id:"sync", name:"Sync", price:{usd:3,inr:249,eur:3,gbp:3,aed:11}, kind:"month", tag:"Optional",
   line:"The only part with a real monthly cost: your chats on a server, not just this phone.",
@@ -54,12 +61,15 @@ async function verify(code){
     const ok=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,b64u(m[2]),new TextEncoder().encode(m[1]));
     if(!ok) return null;
     const p=JSON.parse(new TextDecoder().decode(b64u(m[1])));
-    return p&&p.t==="pro"?p:null;
+    if(!p||p.t!=="pro") return null;
+    /* x is the last day the code works; no x means a lifetime licence */
+    if(p.x&&new Date().toISOString().slice(0,10)>p.x) p.expired=true;
+    return p;
   }catch(e){ return null; }
 }
 /* Pro from the old test buttons is not a licence: it stays off until a stored code verifies. */
 D.pro=false;
-verify(D.lic).then(p=>{ D.pro=!!p; D.licFor=p?p.n:""; if(!p) D.sync=false; save(); if(sheet.classList.contains("show")) render(); });
+verify(D.lic).then(p=>{ D.pro=!!(p&&!p.expired); D.licFor=p?p.n:""; D.licUntil=p&&p.x||""; D.licExpired=!!(p&&p.expired); D.licYear=!!(p&&p.p==="y"); if(!D.pro) D.sync=false; save(); if(sheet.classList.contains("show")) render(); });
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} }
 function say(t){ try{ if(typeof toast==="function") toast(t); }catch(e){} }
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -81,6 +91,35 @@ function usedToday(kind){ return D.used.d===today()?(D.used[kind]||0):0; }
 const css=document.createElement("style");
 css.textContent=`
 #plans .bd{overflow-y:auto;padding:4px 16px 20px}
+.pw-hero{text-align:center;margin:6px 0 16px}
+.pw-logo{width:56px;height:56px;margin:0 auto 10px;border-radius:16px;background:var(--accent);color:var(--accentText);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+.pw-hero h2{font-size:28px;margin:0 0 6px;letter-spacing:-.02em}
+.pw-hero p{margin:0;color:var(--muted);font-size:15px}
+.pw-status{border:1px solid var(--accent);border-radius:14px;padding:10px 14px;margin:0 0 14px;font-size:13px;line-height:1.5}
+.pw-status.warn{border-color:#e5a50a}
+.pw-status b{display:block}
+.pw-seg{display:flex;background:var(--hover);border-radius:999px;padding:4px;margin:0 0 14px}
+.pw-seg button{flex:1;border:0;background:none;border-radius:999px;padding:10px 6px;font-size:14px;font-weight:600;color:var(--muted)}
+.pw-seg button.on{background:var(--bg,#fff);color:inherit;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.pw-seg i{font-style:normal;font-size:11px;color:var(--accent);font-weight:700}
+.pw-table{border:1px solid var(--line);border-radius:18px;padding:6px 16px;margin:0 0 14px}
+.pw-row{display:grid;grid-template-columns:1fr 48px 48px;align-items:center;min-height:46px;font-size:14.5px;line-height:1.35}
+.pw-row .c{display:flex;justify-content:center;color:var(--muted)}
+.pw-row .c.pro{color:var(--accent)}
+.pw-head{color:var(--muted);font-weight:600}
+.pw-head span:not(:first-child){text-align:center}
+.pw-head .pro{color:var(--accent)}
+.pw-ai{border:1px solid var(--line);border-radius:18px;padding:12px 16px;margin:0 0 16px;font-size:13px;line-height:1.5}
+.pw-ai>b{display:block;font-size:15px;margin-bottom:6px}
+.pw-ai-row{display:flex;gap:10px;margin:8px 0}
+.pw-ai-row b{display:block}
+.pw-ai .dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:6px}
+.dot.g{background:#2ea043}.dot.y{background:#e5a50a}
+.pw-ai p{margin:8px 0 0;color:var(--muted)}
+.pw-cta{display:block;width:100%;box-sizing:border-box;text-align:center;border:0;border-radius:999px;padding:16px;font-size:17px;font-weight:700;background:var(--text,#111);color:var(--bg,#fff);text-decoration:none}
+.pw-fine{text-align:center;font-size:12.5px;color:var(--muted);margin:10px 0 12px}
+.pw-pay .pl-steps{margin-bottom:12px}
+.pw-foot{margin-top:18px}
 .pl-note{font-size:12px;color:var(--muted);line-height:1.5;margin:8px 0 0}
 .pl-why{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:13px;line-height:1.55}
 .pl-why b{display:block;margin-bottom:4px}
@@ -114,11 +153,11 @@ document.head.appendChild(css);
 const sheet=document.createElement("div");
 sheet.className="sheet"; sheet.id="plans"; sheet.setAttribute("data-size","full");
 sheet.innerHTML=`<div class="card">
-  <div class="hd"><div><b>Plans</b><small style="display:block;color:var(--muted);font-size:12px;margin-top:2px">Pay once on Revolut, no subscription</small></div><button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="hd"><div><b>Plans</b></div><button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="bd" id="plansBody"></div></div>`;
 document.body.appendChild(sheet);
 sheet.addEventListener("click",e=>{ if(e.target===sheet||e.target.closest("[data-close]")) sheet.classList.remove("show"); });
-function open(){ render(); sheet.classList.add("show"); }
+function open(){ PAYING=false; if(D.licYear) PICK="proyear"; render(); sheet.classList.add("show"); }
 
 const nav=document.createElement("button");
 nav.className="navitem"; nav.id="plansNav"; nav.type="button";
@@ -135,41 +174,69 @@ function price(t){
 }
 /* Payments: the owner's Revolut link. The buyer enters the amount and their email in the note. */
 const REVOLUT_LINK="https://revolut.me/kittiz0f9";
-function held(t){ return t.id==="free"?!D.pro:(t.id==="pro"?D.pro:D.sync&&D.pro); }
+function held(t){ return t.id==="free"?!D.pro:(t.id==="pro"||t.id==="proyear")?D.pro&&t.id===(D.licYear?"proyear":"pro"):D.sync&&D.pro; }
+function daysLeft(){ if(!D.licUntil) return Infinity; return Math.ceil((new Date(D.licUntil+"T23:59:59")-new Date())/864e5); }
 
+/* Comparison rows: [feature, free, pro]. true = included, false = not, a string = what you get. */
+const ROWS=[
+ ["Chat with free AI models",true,true],
+ ["Your own API keys, no markup",true,true],
+ ["Files, PDFs, photos and voice",true,true],
+ ["Code and run on your phone",true,true],
+ ["Personal AI agents",true,true],
+ ["Studio: plan, build and spec",false,true],
+ ["Pursue goal mode, 3 tasks at once",false,true],
+ ["Earn desk: offers, leads, invoices",false,true],
+ ["Unlimited plugins and MCP",false,true],
+ ["Every new feature first",false,true]
+];
+const TICK='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17 19 7"/></svg>';
+let PICK="pro", PAYING=false;
 function render(){
-  let h=`<div class="pl-why"><b>Why there is no monthly fee for the models</b>KC never resells model usage. You use the free models, or your own API key at the provider's own price, with nothing added on top. So the app is what you buy, not the tokens — the same way TypingMind sells a one-time licence and leaves the API bill to you.</div>`;
-  h+=`<div class="pl-seg">${Object.keys(CURS).map(c=>`<button data-cur="${c}" class="${D.cur===c?"on":""}">${c}</button>`).join("")}</div>`;
-  h+=`<div class="pl-use"><div><b>${usedToday("msgs")}</b><span>messages today</span></div>
-      <div><b>${usedToday("studio")}</b><span>Studio steps today</span></div></div>`;
-  h+=TIERS.map(t=>{
-    const on=held(t);
-    const amt=money(t);
-    const btn = t.id==="free" ? (on?`<button class="btn ghost" disabled>Your plan</button>`:"")
-      : t.id==="pro" ? (D.pro?`<div class="pl-line">${tr("Licensed to {1}. Thank you.",esc(D.licFor||"you"))}</div>`
-        : `<ol class="pl-steps"><li>${tr("Pay {1} on Revolut (card, Apple Pay or Revolut).","<b>"+amt+"</b>")}</li><li>${tr("Put your email in the payment note.")}</li><li>Your licence code arrives by email, usually within 24 hours. Paste it below.</li></ol>
-           <a class="btn" href="${esc(REVOLUT_LINK)}" target="_blank" rel="noopener">${tr("Pay {1} with Revolut",amt)}</a>
-           <div class="pl-code"><input id="plCode" placeholder="KC-…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Licence code"><button class="btn ghost" data-act="code">Activate</button></div>`)
-      : `<button class="btn ghost" disabled>Coming later</button>`;
-    return `<div class="pl-card${on?" now":""}">
-      <div class="pl-top"><span class="pl-name">${esc(t.name)}</span>${t.tag?`<span class="pl-tag">${esc(t.tag)}</span>`:""}${on&&t.id!=="free"?`<span class="pl-tag">Active</span>`:""}
-      <span class="pl-price">${price(t)}${t.kind?`<span class="pl-per"> ${t.kind==="once"?"once":"/ month"}</span>`:""}</span></div>
-      <div class="pl-line">${esc(t.line)}</div>
-      <ul class="pl-has">${t.has.map(f=>`<li>${esc(f)}</li>`).join("")}${t.not.map(f=>`<li class="no">${esc(f)}</li>`).join("")}</ul>
-      ${btn}</div>`;
-  }).join("");
-  h+=`<p class="pl-note">One payment, yours for good: every update is included and there is never a fee for model usage.${D.cur==="INR"?" ₹2,499 is about what one month of ChatGPT Plus costs in India.":""}</p>
-      <p class="pl-note">Payment is by Revolut on Revolut's own secure page. Your licence code works on any device: paste it in again on a new phone.</p>`;
+  const t=TIERS.find(x=>x.id===PICK)||TIERS[1], amt=money(t), left=daysLeft();
+  let h=`<div class="pw-hero"><div class="pw-logo">KC</div><h2>${D.pro&&left>5?tr("You have KC Pro"):tr("Get KC Pro")}</h2><p>${tr("Build, code and run AI agents on your phone")}</p></div>`;
+  if(D.pro){
+    h+=`<div class="pw-status${left<=5?" warn":""}"><b>${left<=5?tr("Pro ends on {1}.",esc(D.licUntil)):tr("You have Pro")}</b>
+      <span>${tr("Licensed to {1}. Thank you.",esc(D.licFor||"you"))}${D.licUntil&&left>5?" "+tr("Pro until {1}.",esc(D.licUntil)):""}${left<=5?" "+tr("Pay again to keep it."):""}</span></div>`;
+  } else if(D.licExpired){
+    h+=`<div class="pw-status warn"><b>${tr("Your Pro has ended.")}</b><span>${tr("Pay again to keep it.")}</span></div>`;
+  }
+  if(!D.pro||left<=5) h+=`<div class="pw-seg" role="tablist">
+      <button data-pick="pro" class="${PICK==="pro"?"on":""}">${tr("Monthly")}</button>
+      <button data-pick="proyear" class="${PICK==="proyear"?"on":""}">${tr("Yearly")} <i>${tr("2 months free")}</i></button></div>`;
+  h+=`<div class="pw-table"><div class="pw-row pw-head"><span>${tr("Features")}</span><span>${tr("Free")}</span><span class="pro">Pro</span></div>
+      ${ROWS.map(r=>`<div class="pw-row"><span>${tr(r[0])}</span><span class="c">${r[1]?TICK:"–"}</span><span class="c pro">${r[2]?TICK:"–"}</span></div>`).join("")}</div>`;
+  h+=`<div class="pw-ai"><b>${tr("Who pays for the AI?")}</b>
+      <div class="pw-ai-row"><span class="dot g"></span><div><b>${tr("Free models")}</b>${tr("Work with no key and no payment. They have daily limits set by the provider.")}</div></div>
+      <div class="pw-ai-row"><span class="dot g"></span><div><b>${tr("Free keys")}</b>${tr("Google, Groq and others give free API keys. Paste one in Settings for faster models.")}</div></div>
+      <div class="pw-ai-row"><span class="dot y"></span><div><b>${tr("Paid models")}</b>${tr("Top models like GPT, Claude and Gemini Pro charge for use. You add your own key and pay the provider directly, at their price. KC adds nothing on top.")}</div></div>
+      <p>${tr("Pro pays for the app, not for AI usage. That is why it costs so little.")}</p></div>`;
+  if(!D.pro||left<=5){
+    if(PAYING){
+      h+=`<div class="pw-pay"><ol class="pl-steps"><li>${tr("Pay {1} on Revolut (card, Apple Pay or Revolut).","<b>"+amt+"</b>")}</li><li>${tr("Put your email in the payment note.")}</li><li>${tr("Your licence code arrives by email, usually within 24 hours. Paste it below.")}</li></ol>
+        <a class="pw-cta" href="${esc(REVOLUT_LINK)}" target="_blank" rel="noopener">${tr("Pay {1} with Revolut",amt)}</a></div>`;
+    } else {
+      h+=`<button class="pw-cta" data-act="pay">${tr("Upgrade for {1}",amt+(t.kind==="year"?" / "+tr("year"):" / "+tr("month")))}</button>`;
+    }
+    h+=`<p class="pw-fine">${tr("Renews only when you pay again. Nothing is charged automatically.")}</p>
+      <div class="pl-code"><input id="plCode" placeholder="${tr("Have a code? KC-…")}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Licence code"><button class="btn ghost" data-act="code">${tr("Activate")}</button></div>`;
+  }
+  h+=`<div class="pw-foot"><div class="pl-seg">${Object.keys(CURS).map(c=>`<button data-cur="${c}" class="${D.cur===c?"on":""}">${c}</button>`).join("")}</div>
+      <p class="pl-note">${tr("Monthly Pro lasts 31 days from your code, yearly lasts 366 days. To renew, pay again and you get a new code. Nothing is ever charged automatically, so you stop simply by not paying.")}</p>
+      <p class="pl-note">${tr("Sync between devices: coming later.")} ${tr("Payment is by Revolut on Revolut's own secure page. Your code works on any device.")}</p></div>`;
   q("#plansBody").innerHTML=h;
 }
 q("#plansBody").addEventListener("click",async e=>{
-  const t=e.target.closest("[data-cur],[data-act]"); if(!t) return;
+  const t=e.target.closest("[data-cur],[data-act],[data-pick]"); if(!t) return;
+  if(t.dataset.pick){ PICK=t.dataset.pick; render(); return; }
+  if(t.dataset.act==="pay"){ PAYING=true; render(); return; }
   if(t.dataset.cur&&CURS[t.dataset.cur]){ D.cur=t.dataset.cur; D.curSet=true; save(); render(); return; }
   if(t.dataset.act==="code"){
     const code=(q("#plCode")||{}).value||"";
     const p=await verify(code);
     if(!p){ say("That code is not valid. Copy it again from the email, all of it"); return; }
-    D.lic=code.replace(/\s+/g,""); D.pro=true; D.licFor=p.n||""; save(); render(); say("Pro is on. Thank you");
+    if(p.expired){ say("That code has expired. Pay again to get a new one"); return; }
+    D.lic=code.replace(/\s+/g,""); D.pro=true; D.licFor=p.n||""; D.licUntil=p.x||""; D.licExpired=false; D.licYear=p.p==="y"; save(); render(); say("Pro is on. Thank you");
   }
 });
 q("#plansBody").addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.id==="plCode"){ const b=q('[data-act="code"]'); if(b) b.click(); } });
