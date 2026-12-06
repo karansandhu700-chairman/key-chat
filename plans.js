@@ -78,7 +78,7 @@ const q=(s,r)=>(r||document).querySelector(s);
 const today=()=>new Date().toISOString().slice(0,10);
 
 /* Free keeps working for chat; the licence gates the extras only. */
-const GATED={studio:"Studio",earn:"Earn desk",sync:"Sync"};
+const GATED={studio:"Studio",earn:"Earn desk",sync:"Sync",resume:"Resume designs and tailoring"};
 function has(feature){ if(feature==="sync") return D.pro&&D.sync; return D.pro; }
 function need(feature){
   if(has(feature)) return true;
