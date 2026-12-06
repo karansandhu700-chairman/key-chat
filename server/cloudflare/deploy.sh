@@ -2,7 +2,8 @@
 # Publishes KC accounts to the owner's Cloudflare account through the Cloudflare API.
 # Needs an API token with Workers Scripts Edit + D1 Edit (sent by the environment's proxy,
 # or set CF_TOKEN). Secrets come from the environment at run time and are never written to the repo:
-#   OWNER_EMAIL=you@example.com ./deploy.sh        (GOOGLE_CLIENT_ID=... optional)
+#   OWNER_EMAIL=you@example.com ./deploy.sh
+#   Optional: GOOGLE_CLIENT_ID=... STRIPE_SECRET=sk_... STRIPE_WEBHOOK=whsec_... LIC_PRIVATE_KEY='{"kty":...}'
 set -euo pipefail
 cd "$(dirname "$0")"
 A="${CF_ACCOUNT:-e753ad62fe5d3cc739f72a71e5e71e6d}"
@@ -21,9 +22,14 @@ print(json.dumps({"main_module":"worker.js","compatibility_date":"2026-11-01","k
 PY
 )
 curl -fsS "${AUTH[@]}" -X PUT "$API/workers/scripts/$NAME" -F "metadata=$META;type=application/json" -F "worker.js=@worker.js;type=application/javascript+module" >/dev/null
-for kv in "SECRET:$SECRET" "OWNER_EMAIL:$OWNER_EMAIL"; do
+SECRETS="SECRET:$SECRET OWNER_EMAIL:$OWNER_EMAIL"
+[ -n "${STRIPE_SECRET:-}" ] && SECRETS="$SECRETS STRIPE_SECRET:$STRIPE_SECRET"
+[ -n "${STRIPE_WEBHOOK:-}" ] && SECRETS="$SECRETS STRIPE_WEBHOOK:$STRIPE_WEBHOOK"
+[ -n "${LIC_PRIVATE_KEY:-}" ] && SECRETS="$SECRETS LIC_PRIVATE_KEY:$LIC_PRIVATE_KEY"
+EXISTING=$(curl -sS "${AUTH[@]}" "$API/workers/scripts/$NAME/secrets" 2>/dev/null || echo "")
+for kv in $SECRETS; do
   k="${kv%%:*}"; v="${kv#*:}"
-  if [ "$k" = SECRET ] && curl -fsS "${AUTH[@]}" "$API/workers/scripts/$NAME/secrets" | grep -q '"SECRET"'; then continue; fi
+  if [ "$k" = SECRET ] && echo "$EXISTING" | grep -q '"SECRET"'; then continue; fi
   curl -fsS "${AUTH[@]}" -X PUT "$API/workers/scripts/$NAME/secrets" -H "Content-Type: application/json" \
     -d "$(python3 -c 'import json,sys;print(json.dumps({"name":sys.argv[1],"text":sys.argv[2],"type":"secret_text"}))' "$k" "$v")" >/dev/null
 done

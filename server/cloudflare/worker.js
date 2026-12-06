@@ -9,6 +9,9 @@
      GOOGLE_CLIENT_ID optional plain text: the OAuth web client ID, only if the Google button is wanted
      EMAIL            optional send_email binding (Cloudflare Email Service, Workers Paid) for 6-digit codes
      MAIL_FROM        optional plain text: sender address for codes, on a domain set up in Email Service
+     STRIPE_SECRET    secret: Stripe API key (sk_live_… or sk_test_…) for Checkout
+     STRIPE_WEBHOOK    secret: Stripe webhook signing secret (whsec_…)
+     LIC_PRIVATE_KEY   secret: JWK of the ECDSA P-256 private key that signs licence codes
      ORIGINS          plain text: comma-separated sites allowed to call this server */
 
 const SESSION_DAYS = 90;
@@ -24,6 +27,12 @@ export default {
     const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     if (req.method === "GET") return out({ ok: true, service: "kc-accounts" });
+    /* Stripe webhook: raw body, not JSON, verified by signature */
+    const url = new URL(req.url);
+    if (req.method === "POST" && url.pathname === "/stripe-webhook") {
+      try { return await stripeWebhook(req, env, cors); }
+      catch (e) { return out({ ok: false, error: String(e && e.message || e) }, 400); }
+    }
     if (req.method !== "POST") return out({ ok: false, error: "Use POST" }, 405);
     if (allowed.length && origin && !allowed.includes(origin)) return out({ ok: false, error: "This site may not use KC accounts." }, 403);
     let q;
@@ -163,6 +172,43 @@ const ACTIONS = {
     const u = await session(env, q.session);
     const { results } = await env.DB.prepare("SELECT k,v,updated_at FROM sync WHERE user_id=?").bind(u.id).all();
     return { ok: true, items: results };
+  },
+  /* Stripe Checkout: creates a session, returns a URL the app opens in a new tab. */
+  async checkout(q, env) {
+    if (!env.STRIPE_SECRET) throw new Error("Payments are not set up yet.");
+    const u = await session(env, q.session);
+    const plan = q.plan === "year" ? "year" : "month";
+    const prices = { month: { usd: 500, inr: 29900, eur: 500, gbp: 400, aed: 1900 },
+                     year:  { usd: 4900, inr: 299900, eur: 4900, gbp: 3900, aed: 17900 } };
+    const cur = (q.cur || "usd").toLowerCase();
+    const amount = (prices[plan] || prices.month)[cur] || prices[plan].usd;
+    const currency = ["usd","inr","eur","gbp","aed"].includes(cur) ? cur : "usd";
+    const origin = String(q.origin || "https://kc-app.pages.dev");
+    const params = new URLSearchParams();
+    params.set("mode", "payment");
+    params.set("success_url", origin + "/?paid=1");
+    params.set("cancel_url", origin + "/?paid=0");
+    params.set("line_items[0][price_data][currency]", currency);
+    params.set("line_items[0][price_data][unit_amount]", String(amount));
+    params.set("line_items[0][price_data][product_data][name]", "KC Pro " + (plan === "year" ? "Yearly" : "Monthly"));
+    params.set("line_items[0][quantity]", "1");
+    params.set("customer_email", u.email);
+    params.set("metadata[email]", u.email);
+    params.set("metadata[plan]", plan);
+    const r = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+      method: "POST", body: params.toString(),
+      headers: { "Authorization": "Basic " + btoa(env.STRIPE_SECRET + ":"), "Content-Type": "application/x-www-form-urlencoded" }
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error?.message || "Stripe error");
+    return { ok: true, url: j.url };
+  },
+  /* Poll: after payment, the app checks if a licence code is ready. */
+  async getLicence(q, env) {
+    const u = await session(env, q.session);
+    const row = await env.DB.prepare("SELECT code,plan,created_at FROM licences WHERE email=? ORDER BY created_at DESC LIMIT 1").bind(u.email).first();
+    if (!row) return { ok: true, code: null };
+    return { ok: true, code: row.code, plan: row.plan, created_at: row.created_at };
   }
 };
 
@@ -220,6 +266,55 @@ async function sha(s) { return [...new Uint8Array(await crypto.subtle.digest("SH
 function b64url(u8) { let s = ""; u8.forEach(c => s += String.fromCharCode(c)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
 function unb64url(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
 function b64(u8) { let s = ""; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s); }
+
+/* ---------- Stripe webhook: payment completed → auto-generate licence ---------- */
+async function stripeWebhook(req, env, cors) {
+  const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+  if (!env.STRIPE_SECRET || !env.STRIPE_WEBHOOK) return out({ ok: false, error: "Not configured" }, 500);
+  const body = await req.text();
+  const sig = req.headers.get("Stripe-Signature") || "";
+  const event = await verifyStripeSignature(body, sig, env.STRIPE_WEBHOOK);
+  if (!event) return out({ ok: false, error: "Bad signature" }, 400);
+  if (event.type === "checkout.session.completed") {
+    const s = event.data.object;
+    if (s.payment_status === "paid") {
+      const email = cleanEmail(s.metadata?.email || s.customer_email || "");
+      const plan = s.metadata?.plan === "year" ? "year" : "month";
+      const code = await signLicence(env, email, plan);
+      const t = Date.now();
+      await env.DB.prepare("INSERT INTO licences(email,code,plan,stripe_session,created_at) VALUES(?,?,?,?,?)")
+        .bind(email, code, plan, s.id, t).run();
+      await env.DB.prepare("UPDATE users SET plan=?, pro_until=?, last_active=? WHERE email=?")
+        .bind(plan === "year" ? "Pro yearly" : "Pro monthly", licExpiry(plan), now(), email).run();
+    }
+  }
+  return out({ ok: true, received: true });
+}
+async function verifyStripeSignature(body, sigHeader, secret) {
+  const parts = Object.fromEntries(sigHeader.split(",").map(p => { const [k, v] = p.split("="); return [k, v]; }));
+  const t = parts.t, v1 = parts.v1;
+  if (!t || !v1) return null;
+  if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return null;
+  const payload = t + "." + body;
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = [...new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(payload)))].map(b => b.toString(16).padStart(2, "0")).join("");
+  return sig === v1 ? JSON.parse(body) : null;
+}
+async function signLicence(env, email, plan) {
+  if (!env.LIC_PRIVATE_KEY) throw new Error("Licence key not configured");
+  const jwk = JSON.parse(env.LIC_PRIVATE_KEY);
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const days = plan === "year" ? 366 : 31;
+  const expiry = new Date(Date.now() + days * 864e5);
+  const payload = { n: email, t: "pro", d: new Date().toISOString().slice(0, 10), x: expiry.toISOString().slice(0, 10), p: plan === "year" ? "y" : "m" };
+  const pl = b64url(enc.encode(JSON.stringify(payload)));
+  const sig = b64url(new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(pl))));
+  return "KC-" + pl + "." + sig;
+}
+function licExpiry(plan) {
+  const d = new Date(Date.now() + (plan === "year" ? 366 : 31) * 864e5);
+  return d.toISOString().slice(0, 10);
+}
 
 /* A landscape A4 table of every customer, real text (Helvetica). */
 function customersPdf(rows) {
