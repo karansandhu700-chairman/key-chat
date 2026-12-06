@@ -1,0 +1,24 @@
+plugins { id "com.android.application" }
+android {
+  namespace "com.keychat.kc"
+  compileSdk 35
+  defaultConfig {
+    applicationId "com.keychat.kc"
+    minSdk 23
+    targetSdk 35
+    versionCode 1
+    versionName "1.0"
+    manifestPlaceholders = [hostName: "karansandhu700-chairman.github.io", defaultUrl: "https://karansandhu700-chairman.github.io/key-chat/?source=android", launcherName: "KC", themeColor: "#111111", backgroundColor: "#ffffff"]
+  }
+  signingConfigs {
+    release {
+      storeFile file(System.getenv("KC_KEYSTORE") ?: "kc-release.jks")
+      storePassword System.getenv("KC_KEYSTORE_PASS") ?: ""
+      keyAlias "kc"
+      keyPassword System.getenv("KC_KEYSTORE_PASS") ?: ""
+    }
+  }
+  buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0" }
