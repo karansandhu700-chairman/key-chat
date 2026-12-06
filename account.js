@@ -1,18 +1,15 @@
-/* KC accounts: sign-in for every user, and an owner-only customer list.
+/* KC accounts: every customer makes their own account (email + their own password),
+   the same login works on the website and the Android and iPhone apps, and the owner
+   gets a customer list.
 
-   The server is server/kc-customers.gs, a Google Apps Script web app in the owner's own
-   Google account that keeps customers in a Google Sheet. Nothing here talks to any other
-   company except Google's sign-in button.
-
-   Off until CFG.url is filled in, so the app keeps working before setup is done. */
+   The server is server/cloudflare/worker.js on the owner's Cloudflare account.
+   The address lives in kc-config.js. Off until it is filled in, so the app keeps working. */
 (function(){
 "use strict";
 if(window.__kcAccount) return; window.__kcAccount=true;
 
-const CFG={
-  url:"",       /* Apps Script web app URL: https://script.google.com/macros/s/…/exec */
-  clientId:""   /* Google OAuth web client ID: …apps.googleusercontent.com */
-};
+const C=window.KC_CONFIG||{};
+const CFG={ url:C.accountsUrl||"", clientId:C.googleClientId||"" };
 if(!CFG.url) { window.kcAccount={on:false}; return; }
 
 const KEY="kc-account-v1";
@@ -49,6 +46,8 @@ css.textContent=`
 #kcGate h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
 #kcGate .g-sub{color:var(--muted,#666);margin:0 0 22px;font-size:15px}
 #kcGate .g-google{display:flex;justify-content:center;min-height:44px;margin-bottom:14px}
+#kcGate .g-google:empty{display:none}
+#kcGate [hidden]{display:none!important}
 #kcGate .g-or{display:flex;align-items:center;gap:10px;color:var(--muted,#666);font-size:12px;margin:8px 0 14px}
 #kcGate .g-or:before,#kcGate .g-or:after{content:"";flex:1;height:1px;background:var(--line,#ddd)}
 #kcGate input{width:100%;box-sizing:border-box;font-size:16px;padding:13px 14px;border:1px solid var(--line,#ccc);border-radius:12px;background:transparent;color:inherit;margin-bottom:10px}
@@ -73,41 +72,51 @@ function gate(){
   gateEl=document.createElement("div"); gateEl.id="kcGate";
   gateEl.innerHTML=`<div class="g-card">
     <div class="g-logo">KC</div>
-    <h1>${tr("Sign in to KC")}</h1>
-    <p class="g-sub">${tr("Free. Takes a few seconds.")}</p>
+    <h1 id="gTitle">${tr("Create your KC account")}</h1>
+    <p class="g-sub" id="gSub">${tr("Free. Use your own email and make your own password. The same login works on the website, Android and iPhone.")}</p>
     <div class="g-google" id="gGoogle"></div>
-    <div class="g-or">${tr("or")}</div>
-    <div id="gStep1">
-      <input id="gEmail" type="email" inputmode="email" autocomplete="email" placeholder="${tr("Your email")}">
-      <button class="g-btn" id="gSend">${tr("Email me a code")}</button>
-    </div>
-    <div id="gStep2" hidden>
-      <input id="gCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="${tr("6-digit code")}">
+    <div class="g-or" id="gOr" hidden>${tr("or")}</div>
+    <form id="gForm" onsubmit="return false">
       <input id="gName" autocomplete="name" placeholder="${tr("Your name (optional)")}">
-      <button class="g-btn" id="gVerify">${tr("Sign in")}</button>
-      <button class="g-link" id="gBack">${tr("Use another email")}</button>
-    </div>
+      <input id="gEmail" type="email" inputmode="email" autocomplete="email" placeholder="${tr("Your email")}">
+      <input id="gCode" autocomplete="off" autocapitalize="characters" placeholder="${tr("Recovery code")}" hidden>
+      <input id="gPw" type="password" autocomplete="new-password" placeholder="${tr("Make a password (8+ characters)")}">
+      <button class="g-btn" id="gGo" type="submit">${tr("Create account")}</button>
+    </form>
+    <button class="g-link" id="gSwap">${tr("Already have an account? Sign in")}</button><br>
+    <button class="g-link" id="gForgot" hidden>${tr("Forgot password?")}</button>
     <div class="g-err" id="gErr" role="status"></div>
-    <p class="g-priv">${tr("KC keeps your email, name, country, language and plan so we can run your account and support you. Your chats stay on your phone and are never uploaded. You can delete your account any time in the menu, under Account.")}</p>
+    <div id="gRec" hidden><p><b>${tr("Save your recovery code")}</b></p><p class="g-sub" style="margin-bottom:10px">${tr("If you forget your password, this code lets you set a new one. It is shown only once. Write it down or screenshot it.")}</p>
+      <div id="gRecCode" style="font:700 20px/1.6 ui-monospace,Menlo,monospace;letter-spacing:1px;border:1px solid var(--line,#ccc);border-radius:14px;padding:12px;margin-bottom:14px;user-select:all;-webkit-user-select:all"></div>
+      <button class="g-btn" id="gRecOk">${tr("I've saved it")}</button></div>
+    <p class="g-priv">${tr("KC keeps your email, name, country, language and plan so we can run your account and support you. Your password is stored only as a scrambled hash. Your chats stay on your phone and are never uploaded. You can delete your account any time in the menu, under Account.")}</p>
   </div>`;
   document.body.appendChild(gateEl);
+  let mode="signup";
   const err=t=>{ q("#gErr",gateEl).textContent=t||""; };
-  q("#gSend",gateEl).onclick=async()=>{
-    const email=q("#gEmail",gateEl).value.trim(); err("");
+  const show=m=>{ mode=m; err("");
+    const T={signup:["Create your KC account","Free. Use your own email and make your own password. The same login works on the website, Android and iPhone.","Create account","Already have an account? Sign in","Make a password (8+ characters)"],
+      login:["Sign in to KC","Use the email and password you made for KC.","Sign in","New to KC? Create an account","Your password"],
+      reset:["Set a new password","Type your email, the recovery code you saved, and a new password.","Save new password","Back to sign in","New password (8+ characters)"]}[m];
+    q("#gTitle",gateEl).textContent=tr(T[0]); q("#gSub",gateEl).textContent=tr(T[1]); q("#gGo",gateEl).textContent=tr(T[2]); q("#gSwap",gateEl).textContent=tr(T[3]);
+    q("#gPw",gateEl).placeholder=tr(T[4]); q("#gPw",gateEl).autocomplete=m==="login"?"current-password":"new-password";
+    q("#gName",gateEl).hidden=m!=="signup"; q("#gCode",gateEl).hidden=m!=="reset"; q("#gForgot",gateEl).hidden=m!=="login"; };
+  q("#gSwap",gateEl).onclick=()=>show(mode==="signup"?"login":mode==="login"?"signup":"login");
+  q("#gForgot",gateEl).onclick=()=>show("reset");
+  q("#gForm",gateEl).addEventListener("submit",async()=>{
+    const email=q("#gEmail",gateEl).value.trim(), pw=q("#gPw",gateEl).value; err("");
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err(tr("Type a valid email."));
-    try{ q("#gSend",gateEl).disabled=true; await call("sendCode",{email:email}); q("#gStep1",gateEl).hidden=true; q("#gStep2",gateEl).hidden=false; q("#gCode",gateEl).focus(); err(tr("We sent a code to {1}.",email)); }
-    catch(e){ err(e.message); } finally{ const b=gateEl&&q("#gSend",gateEl); if(b) b.disabled=false; }
-  };
-  q("#gVerify",gateEl).onclick=async()=>{
-    err("");
-    try{ q("#gVerify",gateEl).disabled=true;
-      const j=await call("verifyCode",Object.assign({email:q("#gEmail",gateEl).value.trim(),code:q("#gCode",gateEl).value.trim(),name:q("#gName",gateEl).value.trim()},context()));
-      done(j);
-    }catch(e){ err(e.message); } finally{ const b=gateEl&&q("#gVerify",gateEl); if(b) b.disabled=false; }
-  };
-  q("#gBack",gateEl).onclick=()=>{ q("#gStep1",gateEl).hidden=false; q("#gStep2",gateEl).hidden=true; err(""); };
-  q("#gCode",gateEl).addEventListener("keydown",e=>{ if(e.key==="Enter") q("#gVerify",gateEl).click(); });
-  q("#gEmail",gateEl).addEventListener("keydown",e=>{ if(e.key==="Enter") q("#gSend",gateEl).click(); });
+    if(pw.length<(mode==="login"?1:8)) return err(tr("Use at least 8 characters for your password."));
+    const go=q("#gGo",gateEl);
+    try{ go.disabled=true;
+      const base=Object.assign({email:email,password:pw},context());
+      const j=mode==="signup"?await call("signup",Object.assign(base,{name:q("#gName",gateEl).value.trim()}))
+        :mode==="login"?await call("login",base):await call("resetPassword",Object.assign(base,{code:q("#gCode",gateEl).value}));
+      q("#gPw",gateEl).value="";
+      if(j.recovery){ q("#gForm",gateEl).hidden=q("#gSwap",gateEl).hidden=q("#gForgot",gateEl).hidden=true; q("#gRecCode",gateEl).textContent=j.recovery; q("#gRec",gateEl).hidden=false; q("#gRecOk",gateEl).onclick=()=>done(j); }
+      else done(j);
+    }catch(e){ err(e.message); } finally{ if(go) go.disabled=false; }
+  });
   googleButton();
 }
 function googleButton(){
@@ -117,7 +126,7 @@ function googleButton(){
       try{ const j=await call("google",Object.assign({idToken:r.credential},context())); done(j); }
       catch(e){ const el=gateEl&&q("#gErr",gateEl); if(el) el.textContent=e.message; }
     }});
-    const box=gateEl&&q("#gGoogle",gateEl); if(box) google.accounts.id.renderButton(box,{theme:"outline",size:"large",shape:"pill",text:"continue_with",width:320});
+    const box=gateEl&&q("#gGoogle",gateEl); if(box) google.accounts.id.renderButton(box,{theme:"outline",size:"large",shape:"pill",text:"continue_with",width:320}); const or=gateEl&&q("#gOr",gateEl); if(or) or.hidden=false;
   }catch(e){} };
   if(window.google&&google.accounts) return draw();
   const s=document.createElement("script"); s.src="https://accounts.google.com/gsi/client"; s.async=true; s.onload=draw; document.head.appendChild(s);
@@ -138,10 +147,12 @@ function sheetEl(id,title){
 function openAccount(){
   const s=sheetEl("kcAccount",tr("Account"));
   q(".bd",s).innerHTML=`<p><b>${esc(A.name||A.email)}</b><br><span style="color:var(--muted)">${esc(A.email)}</span></p>
-    <div class="row"><button class="btn ghost" data-a="out">${tr("Sign out")}</button><button class="btn ghost" data-a="del" style="color:#d33">${tr("Delete my account")}</button></div>
+    <div class="row"><button class="btn ghost" data-a="pw">${tr("Change password")}</button><button class="btn ghost" data-a="out">${tr("Sign out")}</button><button class="btn ghost" data-a="del" style="color:#d33">${tr("Delete my account")}</button></div>
     <p style="font-size:12.5px;color:var(--muted)">${tr("Deleting removes your email, name and plan from KC's customer list. Your chats stay on this phone.")}</p>`;
   q(".bd",s).onclick=async e=>{
     const b=e.target.closest("[data-a]"); if(!b) return;
+    if(b.dataset.a==="pw"){ const old=prompt(tr("Your current password")); if(old===null) return; const nw=prompt(tr("New password (8+ characters)")); if(!nw) return;
+      try{ await call("changePassword",{session:A.session,old:old,password:nw}); say(tr("Password changed")); }catch(err){ say(err.message); } }
     if(b.dataset.a==="out"){ save(null); A=null; s.classList.remove("show"); nav(); gate(); }
     if(b.dataset.a==="del"){ if(!confirm(tr("Delete your KC account? This cannot be undone."))) return;
       try{ await call("deleteAccount",{session:A.session}); save(null); A=null; s.classList.remove("show"); nav(); gate(); say(tr("Your account is deleted")); }catch(err){ say(err.message); } }

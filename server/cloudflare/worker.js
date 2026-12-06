@@ -6,12 +6,13 @@
      DB               D1 database "kc-accounts" (schema: server/cloudflare/schema.sql)
      SECRET           secret: signs session tokens
      OWNER_EMAIL      secret: the only account that may list customers and download the PDF
-     GOOGLE_CLIENT_ID plain text: the OAuth web client ID used by the Google button
+     GOOGLE_CLIENT_ID optional plain text: the OAuth web client ID, only if the Google button is wanted
      EMAIL            optional send_email binding (Cloudflare Email Service, Workers Paid) for 6-digit codes
      MAIL_FROM        optional plain text: sender address for codes, on a domain set up in Email Service
      ORIGINS          plain text: comma-separated sites allowed to call this server */
 
 const SESSION_DAYS = 90;
+const PW_ITER = 20000; /* kept modest so sign-in fits the free plan's CPU limit; the pepper and the lockout do the rest */
 const enc = new TextEncoder();
 
 export default {
@@ -35,6 +36,59 @@ export default {
 };
 
 const ACTIONS = {
+  /* Email + password: each customer makes their own account. No Google, no email service needed. */
+  async signup(q, env) {
+    const email = cleanEmail(q.email), pw = String(q.password || "");
+    checkPassword(pw, email);
+    if (await env.DB.prepare("SELECT 1 FROM passwords WHERE email=?").bind(email).first()) throw new Error("That email already has a KC account. Sign in instead.");
+    const code = recoveryCode(), salt = randHex(16);
+    await env.DB.prepare("INSERT INTO passwords(email,salt,hash,rec_hash,fails,locked_until,created_at) VALUES(?,?,?,?,0,0,?)")
+      .bind(email, salt, await pwHash(env, pw, salt), await sha("rec:" + email + ":" + normCode(code) + ":" + env.SECRET), Date.now()).run();
+    const out = await signedIn(env, email, String(q.name || "").slice(0, 80), "Password", q);
+    out.recovery = code;
+    return out;
+  },
+  async login(q, env) {
+    const email = cleanEmail(q.email), row = await env.DB.prepare("SELECT * FROM passwords WHERE email=?").bind(email).first();
+    const wrong = "Wrong email or password.";
+    if (!row) { await pwHash(env, String(q.password || ""), "00"); throw new Error(wrong); }
+    if (row.locked_until > Date.now()) throw new Error("Too many wrong tries. Wait " + Math.ceil((row.locked_until - Date.now()) / 60000) + " min and try again.");
+    if (await pwHash(env, String(q.password || ""), row.salt) !== row.hash) {
+      const f = row.fails + 1;
+      await env.DB.prepare("UPDATE passwords SET fails=?, locked_until=? WHERE email=?").bind(f >= 5 ? 0 : f, f >= 5 ? Date.now() + 15 * 60e3 : 0, email).run();
+      throw new Error(wrong);
+    }
+    if (row.fails) await env.DB.prepare("UPDATE passwords SET fails=0 WHERE email=?").bind(email).run();
+    return signedIn(env, email, String(q.name || "").slice(0, 80), "Password", q);
+  },
+  /* Forgot password: the recovery code shown once at sign-up sets a new password and gives a new code. */
+  async resetPassword(q, env) {
+    const email = cleanEmail(q.email), row = await env.DB.prepare("SELECT * FROM passwords WHERE email=?").bind(email).first();
+    const wrong = "That email and recovery code don't match.";
+    if (!row) throw new Error(wrong);
+    if (row.locked_until > Date.now()) throw new Error("Too many wrong tries. Wait " + Math.ceil((row.locked_until - Date.now()) / 60000) + " min and try again.");
+    if (await sha("rec:" + email + ":" + normCode(q.code) + ":" + env.SECRET) !== row.rec_hash) {
+      const f = row.fails + 1;
+      await env.DB.prepare("UPDATE passwords SET fails=?, locked_until=? WHERE email=?").bind(f >= 5 ? 0 : f, f >= 5 ? Date.now() + 15 * 60e3 : 0, email).run();
+      throw new Error(wrong);
+    }
+    const pw = String(q.password || ""); checkPassword(pw, email);
+    const code = recoveryCode(), salt = randHex(16);
+    await env.DB.prepare("UPDATE passwords SET salt=?, hash=?, rec_hash=?, fails=0, locked_until=0 WHERE email=?")
+      .bind(salt, await pwHash(env, pw, salt), await sha("rec:" + email + ":" + normCode(code) + ":" + env.SECRET), email).run();
+    const out = await signedIn(env, email, "", "Password", q);
+    out.recovery = code;
+    return out;
+  },
+  async changePassword(q, env) {
+    const u = await session(env, q.session), row = await env.DB.prepare("SELECT * FROM passwords WHERE email=?").bind(u.email).first();
+    if (row && await pwHash(env, String(q.old || ""), row.salt) !== row.hash) throw new Error("Your current password is wrong.");
+    const pw = String(q.password || ""); checkPassword(pw, u.email);
+    const salt = randHex(16), h = await pwHash(env, pw, salt);
+    if (row) await env.DB.prepare("UPDATE passwords SET salt=?, hash=?, fails=0 WHERE email=?").bind(salt, h, u.email).run();
+    else await env.DB.prepare("INSERT INTO passwords(email,salt,hash,rec_hash,fails,locked_until,created_at) VALUES(?,?,?,'',0,0,?)").bind(u.email, salt, h, Date.now()).run();
+    return { ok: true };
+  },
   async google(q, env) {
     if (!q.idToken) throw new Error("Missing Google token");
     const r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(q.idToken));
@@ -93,7 +147,7 @@ const ACTIONS = {
   },
   async deleteAccount(q, env) {
     const u = await session(env, q.session);
-    await env.DB.batch([env.DB.prepare("DELETE FROM sync WHERE user_id=?").bind(u.id), env.DB.prepare("DELETE FROM users WHERE id=?").bind(u.id)]);
+    await env.DB.batch([env.DB.prepare("DELETE FROM sync WHERE user_id=?").bind(u.id), env.DB.prepare("DELETE FROM users WHERE id=?").bind(u.id), env.DB.prepare("DELETE FROM passwords WHERE email=?").bind(u.email)]);
     return { ok: true };
   },
   /* Same account on phone, tablet and website: small named blobs (settings, resume, agents). Chats are not synced. */
@@ -141,6 +195,20 @@ function cleanEmail(e) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || e.length > 120) throw new Error("Type a valid email.");
   return e;
 }
+function checkPassword(pw, email) {
+  if (pw.length < 8) throw new Error("Use at least 8 characters for your password.");
+  if (pw.length > 200) throw new Error("That password is too long.");
+  if (pw.toLowerCase() === email || /^(12345678|password|qwertyui|11111111)/i.test(pw)) throw new Error("That password is too easy to guess. Pick another.");
+}
+/* PBKDF2 with a per-user salt, keyed with the server SECRET as a pepper: a copied database alone can't be cracked. */
+async function pwHash(env, pw, saltHex) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const salt = enc.encode(saltHex + ":" + String(env.SECRET || ""));
+  return b64url(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PW_ITER }, k, 256)));
+}
+const randHex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, "0")).join("");
+function recoveryCode() { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let c = ""; for (const x of crypto.getRandomValues(new Uint8Array(16))) c += A[x % 32]; return c.match(/.{4}/g).join("-"); }
+const normCode = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const plan = q => q.plan === "year" ? "Pro yearly" : q.plan === "month" ? "Pro monthly" : q.plan === "life" ? "Pro lifetime" : "Free";
 const now = () => new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
 

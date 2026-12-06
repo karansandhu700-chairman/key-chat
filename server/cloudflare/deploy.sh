@@ -2,7 +2,7 @@
 # Publishes KC accounts to the owner's Cloudflare account through the Cloudflare API.
 # Needs an API token with Workers Scripts Edit + D1 Edit (sent by the environment's proxy,
 # or set CF_TOKEN). Secrets come from the environment at run time and are never written to the repo:
-#   OWNER_EMAIL=you@example.com GOOGLE_CLIENT_ID=...apps.googleusercontent.com ./deploy.sh
+#   OWNER_EMAIL=you@example.com ./deploy.sh        (GOOGLE_CLIENT_ID=... optional)
 set -euo pipefail
 cd "$(dirname "$0")"
 A="${CF_ACCOUNT:-e753ad62fe5d3cc739f72a71e5e71e6d}"
@@ -27,6 +27,10 @@ for kv in "SECRET:$SECRET" "OWNER_EMAIL:$OWNER_EMAIL"; do
   curl -fsS "${AUTH[@]}" -X PUT "$API/workers/scripts/$NAME/secrets" -H "Content-Type: application/json" \
     -d "$(python3 -c 'import json,sys;print(json.dumps({"name":sys.argv[1],"text":sys.argv[2],"type":"secret_text"}))' "$k" "$v")" >/dev/null
 done
+SUB=$(curl -sS "${AUTH[@]}" "$API/workers/subdomain" | python3 -c 'import json,sys;print((json.load(sys.stdin).get("result") or {}).get("subdomain") or "")')
+if [ -z "$SUB" ]; then  # first Worker on this account: claim a workers.dev name
+  SUB="kc-$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  curl -fsS "${AUTH[@]}" -X PUT "$API/workers/subdomain" -H "Content-Type: application/json" -d "{\"subdomain\":\"$SUB\"}" >/dev/null
+fi
 curl -fsS "${AUTH[@]}" -X POST "$API/workers/scripts/$NAME/subdomain" -H "Content-Type: application/json" -d '{"enabled":true}' >/dev/null
-SUB=$(curl -fsS "${AUTH[@]}" "$API/workers/subdomain" | python3 -c 'import json,sys;print(json.load(sys.stdin)["result"]["subdomain"])')
 echo "https://$NAME.$SUB.workers.dev"

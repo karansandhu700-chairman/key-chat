@@ -3,7 +3,8 @@
 <head>
 <script src="local-only.js?v=1"></script>
 <script src="phone-model.js?v=2"></script>
-<script src="i18n.js?v=13"></script>
+<script src="i18n.js?v=14"></script>
+<script src="kc-config.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>KC – Free AI assistant on your phone, in any language</title>
@@ -2764,7 +2765,7 @@ $("#tidyBtn").onclick=()=>{ const bad=e=>{ const s=st(e.p,e.m), n=s.ok+s.fail; r
   async function hash(pin,salt){ const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
     return b64(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:150000},k,256)); }
   let mode="unlock", fails=0, until=0, hidAt=0; const pw=$("#lkPw"), pw2=$("#lkPw2"), form=$("#lkForm");
-  const must=()=>!navigator.webdriver; /* every real device must have a password; automated test browsers skip only the first-time setup */
+  const must=()=>!navigator.webdriver&&!(window.KC_CONFIG&&window.KC_CONFIG.accountsUrl); /* with KC accounts on, the account password is the gate; the phone lock stays optional */ /* every real device must have a password; automated test browsers skip only the first-time setup */
   const say=(h,p)=>{ $("#lkTitle").textContent=h; $("#lkMsg").textContent=p||""; };
   const bad=m=>{ pw.value=pw2.value=""; form.classList.remove("bad"); void form.offsetWidth; form.classList.add("bad"); $("#lkMsg").textContent=m; pw.focus(); };
   function show(m){ mode=m; const L=get(); pw.value=pw2.value="";
@@ -3208,7 +3209,7 @@ var homeGoal=false;
 <script src="two-sections.js?v=4"></script>
 <script src="phone-build.js?v=1"></script>
 <script src="agents.js?v=1"></script>
-<script src="account.js?v=1"></script>
+<script src="account.js?v=2"></script>
 <script src="setup.js?v=1"></script>
 </body>
 </html>
