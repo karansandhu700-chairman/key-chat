@@ -5,6 +5,8 @@ const assert = require("node:assert/strict");
  for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
   const page=await browser.newPage({viewport});
   await page.route("https://**/*",route=>route.abort());
+  /* Signed-in state, so the checks reach the app behind the KC account gate. */
+  await page.addInitScript(()=>{ try{ if(!localStorage.getItem("kc-account-v1")) localStorage.setItem("kc-account-v1",JSON.stringify({session:"test",email:"test@example.com",name:"Test",owner:false,ping:Date.now()})); }catch(e){} });
   const errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error"&&!/Failed to load resource/.test(m.text()))errors.push(m.text())});
   await page.goto("http://127.0.0.1:8765/",{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>window.__keychat?.ready&&document.querySelector("[data-open-kc=artifacts]"),{timeout:20000});

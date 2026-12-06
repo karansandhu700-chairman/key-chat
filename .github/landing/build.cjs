@@ -61,6 +61,7 @@ fs.writeFileSync(path.join(ROOT,"sitemap.xml"),`<?xml version="1.0" encoding="UT
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 <url><loc>${BASE}</loc><lastmod>${today}</lastmod></url>
 ${codes.map(c=>`<url><loc>${BASE}${c}/</loc><lastmod>${today}</lastmod>${codes.map(k=>`<xhtml:link rel="alternate" hreflang="${k}" href="${BASE}${k}/"/>`).join("")}</url>`).join("\n")}
+<url><loc>${BASE}download.html</loc><lastmod>${today}</lastmod></url>
 </urlset>
 `);
 console.log("built",codes.length,"pages + sitemap.xml");
