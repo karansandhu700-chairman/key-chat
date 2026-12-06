@@ -2,5 +2,5 @@
 <resources>
   <color name="theme">#111111</color>
   <color name="bg">#ffffff</color>
-  <string name="asset_statements">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://karansandhu700-chairman.github.io\"}}]</string>
+  <string name="asset_statements">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://kc-app.pages.dev\"}}]</string>
 </resources>

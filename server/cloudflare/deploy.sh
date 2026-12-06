@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 A="${CF_ACCOUNT:-e753ad62fe5d3cc739f72a71e5e71e6d}"
 DB="${CF_D1:-e59b15c0-27d8-45b1-a944-7ee4fa576ef5}"
 NAME="${CF_WORKER:-kc-accounts}"
-ORIGINS="${ORIGINS:-https://karansandhu700-chairman.github.io}"
+ORIGINS="${ORIGINS:-https://kc-app.pages.dev,https://karansandhu700-chairman.github.io}"
 API="https://api.cloudflare.com/client/v4/accounts/$A"
 AUTH=(); [ -n "${CF_TOKEN:-}" ] && AUTH=(-H "Authorization: Bearer $CF_TOKEN")
 : "${OWNER_EMAIL:?set OWNER_EMAIL}"

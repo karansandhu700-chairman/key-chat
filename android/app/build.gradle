@@ -6,9 +6,9 @@ android {
     applicationId "com.keychat.kc"
     minSdk 23
     targetSdk 35
-    versionCode 1
-    versionName "1.0"
-    manifestPlaceholders = [hostName: "karansandhu700-chairman.github.io", defaultUrl: "https://karansandhu700-chairman.github.io/key-chat/?source=android", launcherName: "KC", themeColor: "#111111", backgroundColor: "#ffffff"]
+    versionCode 2
+    versionName "1.1"
+    manifestPlaceholders = [hostName: "kc-app.pages.dev", defaultUrl: "https://kc-app.pages.dev/?source=android", launcherName: "KC", themeColor: "#111111", backgroundColor: "#ffffff"]
   }
   signingConfigs {
     release {
