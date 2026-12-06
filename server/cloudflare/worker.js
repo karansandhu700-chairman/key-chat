@@ -1,0 +1,179 @@
+/* KC accounts: KC's own server on the owner's Cloudflare account.
+   Same protocol as server/kc-customers.gs, so account.js works with either:
+   POST a JSON text body {action, ...} and get {ok, ...} back.
+
+   Bindings (set when deploying, never in this file):
+     DB               D1 database "kc-accounts" (schema: server/cloudflare/schema.sql)
+     SECRET           secret: signs session tokens
+     OWNER_EMAIL      secret: the only account that may list customers and download the PDF
+     GOOGLE_CLIENT_ID plain text: the OAuth web client ID used by the Google button
+     EMAIL            optional send_email binding (Cloudflare Email Service, Workers Paid) for 6-digit codes
+     MAIL_FROM        optional plain text: sender address for codes, on a domain set up in Email Service
+     ORIGINS          plain text: comma-separated sites allowed to call this server */
+
+const SESSION_DAYS = 90;
+const enc = new TextEncoder();
+
+export default {
+  async fetch(req, env) {
+    const origin = req.headers.get("Origin") || "";
+    const allowed = String(env.ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
+    const cors = { "Access-Control-Allow-Origin": allowed.includes(origin) ? origin : (allowed[0] || "*"), "Vary": "Origin",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
+    const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
+    if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+    if (req.method === "GET") return out({ ok: true, service: "kc-accounts" });
+    if (req.method !== "POST") return out({ ok: false, error: "Use POST" }, 405);
+    if (allowed.length && origin && !allowed.includes(origin)) return out({ ok: false, error: "This site may not use KC accounts." }, 403);
+    let q;
+    try { q = JSON.parse(await req.text() || "{}"); } catch { return out({ ok: false, error: "Bad request" }, 400); }
+    const fn = ACTIONS[q.action];
+    if (!fn) return out({ ok: false, error: "Unknown action" }, 400);
+    try { return out(await fn(q, env)); }
+    catch (e) { return out({ ok: false, error: String(e && e.message || e) }); }
+  }
+};
+
+const ACTIONS = {
+  async google(q, env) {
+    if (!q.idToken) throw new Error("Missing Google token");
+    const r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(q.idToken));
+    if (!r.ok) throw new Error("Google sign-in failed. Try again.");
+    const t = await r.json();
+    if (t.aud !== env.GOOGLE_CLIENT_ID) throw new Error("Google sign-in is not set up for this app.");
+    if (String(t.email_verified) !== "true") throw new Error("That Google email is not verified.");
+    if (Number(t.exp || 0) * 1000 < Date.now()) throw new Error("Google sign-in expired. Try again.");
+    return signedIn(env, cleanEmail(t.email), String(t.name || "").slice(0, 80), "Google", q);
+  },
+  async sendCode(q, env) {
+    const email = cleanEmail(q.email);
+    if (!env.EMAIL || !env.MAIL_FROM) throw new Error("Email codes are not switched on. Please use Google sign-in.");
+    const now = Date.now(), row = await env.DB.prepare("SELECT * FROM codes WHERE email=?").bind(email).first();
+    let count = 0, windowStart = now;
+    if (row) {
+      if (now - row.window_start < 6 * 3600e3) { count = row.sent_count; windowStart = row.window_start; }
+      if (row.expires - 540e3 > now) throw new Error("Wait a minute before asking for another code.");
+    }
+    if (count >= 5) throw new Error("Too many codes. Try again later or use Google sign-in.");
+    const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+    await env.DB.prepare("INSERT INTO codes(email,code_hash,expires,tries,sent_count,window_start) VALUES(?,?,?,0,?,?) ON CONFLICT(email) DO UPDATE SET code_hash=excluded.code_hash, expires=excluded.expires, tries=0, sent_count=excluded.sent_count, window_start=excluded.window_start")
+      .bind(email, await sha(email + ":" + code + ":" + env.SECRET), now + 600e3, count + 1, windowStart).run();
+    await env.EMAIL.send({ from: env.MAIL_FROM, to: email, subject: "Your KC sign-in code: " + code,
+      text: "Your KC sign-in code is " + code + "\n\nIt works for 10 minutes. If you did not ask for it, ignore this email.\n\nKC" });
+    return { ok: true };
+  },
+  async verifyCode(q, env) {
+    const email = cleanEmail(q.email), row = await env.DB.prepare("SELECT * FROM codes WHERE email=?").bind(email).first();
+    if (!row || row.expires < Date.now()) throw new Error("That code is wrong or has expired.");
+    if (row.tries >= 5) throw new Error("Too many wrong codes. Ask for a new one.");
+    if (await sha(email + ":" + String(q.code || "").trim() + ":" + env.SECRET) !== row.code_hash) {
+      await env.DB.prepare("UPDATE codes SET tries=tries+1 WHERE email=?").bind(email).run();
+      throw new Error("That code is wrong or has expired.");
+    }
+    await env.DB.prepare("UPDATE codes SET expires=0 WHERE email=?").bind(email).run();
+    return signedIn(env, email, String(q.name || "").slice(0, 80), "Email code", q);
+  },
+  async ping(q, env) {
+    const u = await session(env, q.session);
+    await env.DB.prepare("UPDATE users SET last_active=?, plan=?, pro_until=? WHERE id=?").bind(now(), plan(q), String(q.until || ""), u.id).run();
+    return { ok: true, owner: isOwner(env, u.email) };
+  },
+  async list(q, env) {
+    const u = await session(env, q.session);
+    if (!isOwner(env, u.email)) throw new Error("Only the owner can see customers.");
+    const { results } = await env.DB.prepare("SELECT email,name,country,lang,tz,created_at,last_active,plan,pro_until,signin,status FROM users ORDER BY created_at DESC").all();
+    return { ok: true, head: HEAD, rows: results.map(rowOf) };
+  },
+  async pdf(q, env) {
+    const u = await session(env, q.session);
+    if (!isOwner(env, u.email)) throw new Error("Only the owner can download customers.");
+    const { results } = await env.DB.prepare("SELECT email,name,country,lang,tz,created_at,last_active,plan,pro_until,signin,status FROM users ORDER BY created_at DESC").all();
+    const name = "KC customers " + now().slice(0, 10) + ".pdf";
+    return { ok: true, name, base64: b64(customersPdf(results.map(rowOf))) };
+  },
+  async deleteAccount(q, env) {
+    const u = await session(env, q.session);
+    await env.DB.batch([env.DB.prepare("DELETE FROM sync WHERE user_id=?").bind(u.id), env.DB.prepare("DELETE FROM users WHERE id=?").bind(u.id)]);
+    return { ok: true };
+  },
+  /* Same account on phone, tablet and website: small named blobs (settings, resume, agents). Chats are not synced. */
+  async syncPut(q, env) {
+    const u = await session(env, q.session), k = String(q.k || "");
+    if (!/^[a-z0-9-]{1,40}$/.test(k)) throw new Error("Bad key");
+    const v = String(q.v || ""); if (v.length > 200000) throw new Error("Too big to sync");
+    const t = Date.now();
+    await env.DB.prepare("INSERT INTO sync(user_id,k,v,updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id,k) DO UPDATE SET v=excluded.v, updated_at=excluded.updated_at").bind(u.id, k, v, t).run();
+    return { ok: true, updated_at: t };
+  },
+  async syncGet(q, env) {
+    const u = await session(env, q.session);
+    const { results } = await env.DB.prepare("SELECT k,v,updated_at FROM sync WHERE user_id=?").bind(u.id).all();
+    return { ok: true, items: results };
+  }
+};
+
+const HEAD = ["Email", "Name", "Country", "Language", "Time zone", "Signed up", "Last active", "Plan", "Pro until", "Sign-in", "Status"];
+const rowOf = r => [r.email, r.name || "", r.country || "", r.lang || "", r.tz || "", r.created_at, r.last_active, r.plan || "Free", r.pro_until || "", r.signin || "", r.status || "Active"];
+
+async function signedIn(env, email, name, method, q) {
+  const t = now(), id = await sha("user:" + email);
+  await env.DB.prepare(`INSERT INTO users(id,email,name,country,lang,tz,plan,pro_until,signin,created_at,last_active,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,'Active')
+    ON CONFLICT(email) DO UPDATE SET name=COALESCE(NULLIF(excluded.name,''),users.name), country=COALESCE(NULLIF(excluded.country,''),users.country),
+    lang=COALESCE(NULLIF(excluded.lang,''),users.lang), tz=COALESCE(NULLIF(excluded.tz,''),users.tz), plan=excluded.plan, pro_until=excluded.pro_until,
+    signin=excluded.signin, last_active=excluded.last_active, status='Active'`)
+    .bind(id, email, name, String(q.country || "").slice(0, 40), String(q.lang || "").slice(0, 12), String(q.tz || "").slice(0, 40), plan(q), String(q.until || ""), method, t, t).run();
+  return { ok: true, session: await makeSession(env, id, email), email, name, owner: isOwner(env, email) };
+}
+async function makeSession(env, id, email) {
+  const body = b64url(enc.encode(JSON.stringify({ i: id, e: email, x: Date.now() + SESSION_DAYS * 864e5 })));
+  return body + "." + await hmac(env.SECRET, body);
+}
+async function session(env, tok) {
+  const [body, sig] = String(tok || "").split(".");
+  if (!body || !sig || sig !== await hmac(env.SECRET, body)) throw new Error("Please sign in again.");
+  const p = JSON.parse(new TextDecoder().decode(unb64url(body)));
+  if (!p.e || p.x < Date.now()) throw new Error("Please sign in again.");
+  return { id: p.i, email: p.e };
+}
+const isOwner = (env, e) => !!e && e === String(env.OWNER_EMAIL || "").trim().toLowerCase();
+function cleanEmail(e) {
+  e = String(e || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || e.length > 120) throw new Error("Type a valid email.");
+  return e;
+}
+const plan = q => q.plan === "year" ? "Pro yearly" : q.plan === "month" ? "Pro monthly" : q.plan === "life" ? "Pro lifetime" : "Free";
+const now = () => new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
+
+async function hmac(secret, s) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(String(secret || "")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return b64url(new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(s))));
+}
+async function sha(s) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s)))].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32); }
+function b64url(u8) { let s = ""; u8.forEach(c => s += String.fromCharCode(c)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function unb64url(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+function b64(u8) { let s = ""; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s); }
+
+/* A landscape A4 table of every customer, real text (Helvetica). */
+function customersPdf(rows) {
+  const PW = 841.89, PH = 595.28, M = 28, cols = [0, 1, 2, 3, 5, 6, 7, 8, 9], widths = [170, 95, 80, 50, 92, 92, 70, 70, 60];
+  const head = cols.map(i => HEAD[i]);
+  const esc = s => String(s).replace(/[^\x20-\x7e]/g, "?").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+  const fit = (s, w, size) => { s = String(s || ""); const max = Math.floor(w / (size * 0.5)); return s.length > max ? s.slice(0, max - 1) + "." : s; };
+  const pages = []; let c = "", y = PH - M;
+  const line = (cells, bold, size) => { let x = M; cells.forEach((v, i) => { c += `BT /${bold ? "F2" : "F1"} ${size} Tf ${x} ${y} Td (${esc(fit(v, widths[i] - 4, size))}) Tj ET\n`; x += widths[i]; }); };
+  const start = () => { c = ""; y = PH - M;
+    c += `BT /F2 14 Tf ${M} ${y} Td (KC customers: ${rows.length} total, ${esc(now())}) Tj ET\n`; y -= 22;
+    line(head, true, 8); y -= 4; c += `0.6 w ${M} ${y} m ${PW - M} ${y} l S\n`; y -= 11; };
+  start();
+  for (const r of rows) { if (y < M) { pages.push(c); start(); } line(cols.map(i => r[i]), false, 7.5); y -= 11; }
+  pages.push(c);
+  const objs = ["<< /Type /Catalog /Pages 2 0 R >>", null, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"];
+  const kids = [];
+  for (const pc of pages) { objs.push(`<< /Length ${pc.length} >>\nstream\n${pc}endstream`); objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${objs.length} 0 R >>`); kids.push(objs.length); }
+  objs[1] = `<< /Type /Pages /Kids [${kids.map(k => k + " 0 R").join(" ")}] /Count ${kids.length} >>`;
+  let out = "%PDF-1.4\n"; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(n => String(n).padStart(10, "0") + " 00000 n \n").join("") + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return enc.encode(out);
+}
