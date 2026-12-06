@@ -39,10 +39,10 @@
    action:"KC model",run:async()=>{closeSidebar();const api=await waitFor(()=>window.KeyChatLocalAI?.open);if(!api)return false;return api()},
    extra:{label:"Cloud providers",run:()=>openSettings("providers")}},
 
-  {n:"02",name:"Agent Centre",status:"blocked",
-   what:"Specialist agents that pick their own tools and hand work to each other.",
-   note:"Not built. The router dispatches tools with a hardcoded if/else, so a fourth tool means a fourth branch. This needs a tool registry first; over-triggering is the failure every similar app hits.",
-   action:null},
+  {n:"02",name:"Agent Centre",status:"ready",
+   what:"Autonomous agents that break goals into steps and execute them with KC's tools. Business templates included: Marketing, Sales, Content, HR and more.",
+   note:"15 agent templates. Each agent runs autonomously or chats interactively. Create your own in seconds.",
+   action:"Open agents",run:()=>{if(window.KCAgents){KCAgents.open();return true}return false}},
 
   {n:"03",name:"Skills & Resources Centre",status:"ready",
    what:"567 skills and tools \u2014 the public skills.sh listing plus curated entries from FMHY and project repositories.",
