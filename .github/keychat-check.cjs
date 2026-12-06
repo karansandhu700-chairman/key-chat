@@ -381,7 +381,7 @@ const assert = require("node:assert/strict");
     const opened = await page.evaluate(()=>{
       const hub=document.querySelector("#kcCentres");
       const hubOpen = !!hub && hub.classList.contains("show");
-      const anyOpen = ["#settings","#kcResourceCentre","#kcCreateHub","#kcLocalAI","#plans"].some(sel=>{
+      const anyOpen = ["#settings","#kcResourceCentre","#kcCreateHub","#kcLocalAI","#plans","#kcAgents"].some(sel=>{
         const el=document.querySelector(sel);
         return !!el && (el.classList.contains("show")||getComputedStyle(el).display!=="none");
       });
