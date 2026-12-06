@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Get KC on Android, iPhone and the web</title>
+<meta name="description" content="Download KC for Android, add it to your iPhone home screen, or use it in any browser. One app: chat with AI, make PDF, Word and Excel files, build websites and code from your phone.">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;color:#15121f;background:#faf9fe;-webkit-font-smoothing:antialiased}
+header{text-align:center;padding:56px 22px 34px;background:radial-gradient(120% 90% at 50% 0,#e9dcff 0,#faf9fe 72%)}
+header img{width:88px;height:88px;border-radius:22px;box-shadow:0 12px 36px rgba(110,60,220,.3)}
+h1{font-size:clamp(30px,7vw,44px);line-height:1.08;letter-spacing:-.03em;margin:18px 0 10px}
+.sub{color:#5d5870;font-size:17px;max-width:520px;margin:0 auto}
+main{max-width:640px;margin:0 auto;padding:6px 18px 60px}
+.card{background:#fff;border:1px solid #ebe6f6;border-radius:20px;padding:22px;margin:14px 0;box-shadow:0 2px 10px rgba(40,20,90,.04)}
+.card h2{font-size:21px;display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.card p,.card li{color:#4c475e}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font-weight:700;border-radius:999px;padding:14px 24px;margin-top:14px;background:#15121f;color:#fff}
+.btn.alt{background:#efeaff;color:#2a1a66}
+ol{padding-left:22px;margin-top:8px}
+li{margin:6px 0}
+.note{font-size:13px;color:#7a7590;margin-top:12px}
+code{font-size:11.5px;word-break:break-all;background:#f3f0fb;padding:2px 5px;border-radius:5px}
+.feat{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:22px}
+.feat span{background:#fff;border:1px solid #e4def4;border-radius:999px;padding:7px 13px;font-size:14px;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon-512.png" alt="KC">
+  <h1>Get KC everywhere</h1>
+  <p class="sub">The same KC on your Android phone, your iPhone and any computer. Chat with AI, make real files, build websites and write code from your phone.</p>
+  <div class="feat"><span>55 AI providers</span><span>PDF · Word · Excel</span><span>Resume builder</span><span>Code &amp; websites</span><span>14 languages</span><span>Works offline</span></div>
+</header>
+<main>
+  <section class="card" id="android">
+    <h2>🤖 Android</h2>
+    <p>Install the KC app directly. It opens KC in Chrome's app mode, so everything works exactly as on the website.</p>
+    <a class="btn" href="download/KC.apk" download>Download KC for Android</a>
+    <ol class="note">
+      <li>Open the downloaded file <b>KC.apk</b>.</li>
+      <li>If Android asks, allow installing apps from your browser (Settings → Install unknown apps), then tap <b>Install</b>.</li>
+    </ol>
+    <p class="note">Version 1.0 · 0.5 MB · Android 6 or newer, with Chrome installed. SHA-256: <code>bb7f73b4ae384dd9053287bde152c682309985bfac36acdb8aa3923af60c2842</code></p>
+  </section>
+  <section class="card" id="iphone">
+    <h2>🍎 iPhone and iPad</h2>
+    <p>Add KC to your home screen. It opens full screen like an app, works offline, and keeps your chats on your phone.</p>
+    <ol>
+      <li>Open <b>karansandhu700-chairman.github.io/key-chat</b> in <b>Safari</b>.</li>
+      <li>Tap the <b>Share</b> button (the square with an arrow).</li>
+      <li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+    </ol>
+    <a class="btn alt" href="./?source=ios">Open KC in Safari</a>
+  </section>
+  <section class="card" id="web">
+    <h2>💻 Any computer</h2>
+    <p>Open KC in Chrome, Edge, Safari or Firefox. Nothing to install. In Chrome or Edge you can also install it from the address bar.</p>
+    <a class="btn alt" href="./">Open KC</a>
+  </section>
+</main>
+</body>
+</html>
