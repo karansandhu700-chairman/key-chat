@@ -22,11 +22,66 @@ const ART=/```html[^\n]*\n([\s\S]*?)```/gi;
 function captureArtifacts(){const S=state();if(!S)return;let changed=false;for(const chat of S.chats||[])for(let mi=0;mi<(chat.msgs||[]).length;mi++){const m=chat.msgs[mi];if(m.role!=="assistant")continue;let n=0;(m.content||"").replace(ART,(_,code)=>{const title=((code.match(/<title>([^<]{1,80})<\/title>/i)||[])[1]||"HTML artifact").trim(),finger=hash(code),id=chat.id+":"+mi+":"+n++;if(!P.artifacts.some(a=>a.finger===finger)){P.artifacts.push({id,finger,title,code,chatId:chat.id,chatTitle:chat.title||"Chat",created:new Date().toISOString()});changed=true}return""})}if(changed){P.artifacts=P.artifacts.slice(-100);persist()}}
 function cleanState(){const S=structuredClone(state()||{});delete S.keys;if(S.relay)S.relay={url:S.relay.url||"",token:""};if(S.agent?.gh)S.agent.gh={...S.agent.gh,token:""};return{schema:"keychat-sync-v1",updated:new Date().toISOString(),chats:S.chats||[],current:S.cur||null}}
 function mergeRemote(data){if(!data||data.schema!=="keychat-sync-v1"||!Array.isArray(data.chats))throw Error("Endpoint returned an invalid KC sync document");const S=state(),by=new Map((S.chats||[]).map(c=>[c.id,c]));for(const c of data.chats){if(!c?.id)continue;const local=by.get(c.id);if(!local||Number(c.updated||0)>Number(local.updated||0))by.set(c.id,c)}S.chats=[...by.values()];if(!S.cur&&data.current)S.cur=data.current;app().flush();window.renderAll?.();return data.chats.length}
+/* ---------- KC account sync (uses syncPut / syncGet on the accounts server) ---------- */
+function kcSession(){const a=window.kcAccount; return a&&a.user&&a.user();}
+function kcUrl(){const c=window.KC_CONFIG; return c&&c.accountsUrl||"";}
+async function kcCall(action,data){
+  const url=kcUrl(), sess=kcSession();
+  if(!url||!sess||!sess.session) throw Error("Sign in to sync");
+  const r=await fetch(url,{method:"POST",body:JSON.stringify(Object.assign({action,session:sess.session},data||{}))});
+  const j=await r.json();
+  if(!j.ok) throw Error(j.error||"Sync error");
+  return j;
+}
+const SYNC_KEYS=["settings","resume","agents"];
+async function pushKC(silent=false){
+  try{
+    const S=state(); if(!S) return;
+    const data=cleanState();
+    await kcCall("syncPut",{k:"chats",v:JSON.stringify(data)});
+    for(const key of SYNC_KEYS){
+      const raw=localStorage.getItem(key==="settings"?"keychat-v28":key==="resume"?"kc-resume-v1":key==="agents"?"kc-state"+"":"");
+      if(raw) await kcCall("syncPut",{k:key,v:raw});
+    }
+    P.sync.lastSync=Date.now(); persist(); renderSync();
+    if(!silent) toast("Synced to your KC account");
+  }catch(e){ if(!silent) toast("Push failed: "+e.message); }
+}
+async function pullKC(silent=false){
+  try{
+    const j=await kcCall("syncGet",{});
+    const items=new Map((j.items||[]).map(i=>[i.k,i.v]));
+    const chatsRaw=items.get("chats");
+    if(chatsRaw){
+      try{ const data=JSON.parse(chatsRaw); mergeRemote(data); }catch(_){}
+    }
+    for(const key of SYNC_KEYS){
+      const v=items.get(key);
+      if(!v) continue;
+      const lsKey=key==="settings"?"keychat-v28":key==="resume"?"kc-resume-v1":"";
+      if(lsKey) try{ localStorage.setItem(lsKey,v); }catch(_){}
+    }
+    P.sync.lastSync=Date.now(); persist(); renderSync();
+    if(!silent) toast("Pulled from your KC account");
+  }catch(e){ if(!silent) toast("Pull failed: "+e.message); }
+}
+async function autoSyncKC(){
+  if(!P.sync.auto) return;
+  const sess=kcSession();
+  if(!sess||!sess.session) return;
+  try{ await pullKC(true); await pushKC(true); }catch(_){}
+}
+/* ---------- legacy manual endpoint (kept for advanced users) ---------- */
 async function endpoint(method,body){const cfg=P.sync;if(!/^https:\/\//i.test(cfg.url))throw Error("Enter an HTTPS sync endpoint");const h={"Accept":"application/json"};if(body)h["Content-Type"]="application/json";if(cfg.token)h.Authorization="Bearer "+cfg.token;const r=await fetch(cfg.url,{method,headers:h,body:body?JSON.stringify(body):undefined});if(!r.ok)throw Error("HTTP "+r.status);return method==="GET"?r.json():r}
 async function verifySync(){try{await endpoint("GET");P.sync.lastVerified=Date.now();persist();renderSync();toast("Sync endpoint verified")}catch(e){P.sync.lastVerified=0;persist();renderSync();toast("Not connected: "+e.message)}}
 async function pullSync(silent=false){try{const n=mergeRemote(await endpoint("GET"));P.sync.lastSync=Date.now();persist();renderSync();if(!silent)toast("Pulled "+n+" remote chats")}catch(e){if(!silent)toast("Pull failed: "+e.message)}}
 async function pushSync(silent=false){try{await endpoint("PUT",cleanState());P.sync.lastSync=Date.now();persist();renderSync();if(!silent)toast("Secure transport push complete")}catch(e){if(!silent)toast("Push failed: "+e.message)}}
-async function autoSync(){if(!P.sync.auto||!P.sync.lastVerified)return;await pullSync(true);await pushSync(true)}
+async function autoSync(){
+  if(!P.sync.auto) return;
+  if(kcSession()&&kcUrl()){ autoSyncKC(); return; }
+  if(!P.sync.lastVerified) return;
+  await pullSync(true); await pushSync(true);
+}
 function openArtifact(a){
   const existing=document.getElementById("kcArtifactPreview");
   if(existing)existing.remove();
@@ -62,7 +117,18 @@ function renderConnectors(){const list=$("#kcConnectorList");if(!list)return;lis
 async function callConnector(c,payload){const h={"Content-Type":"application/json","Accept":"application/json"};if(c.token)h.Authorization="Bearer "+c.token;const r=await fetch(c.url,{method:"POST",headers:h,body:JSON.stringify(payload)});if(!r.ok)throw Error("HTTP "+r.status);const type=r.headers.get("content-type")||"";return type.includes("json")?r.json():{text:await r.text()}}
 async function testConnector(id){const c=P.connectors.find(x=>x.id===id);if(!c)return;try{await callConnector(c,{type:"keychat.ping",sentAt:new Date().toISOString()});c.verified=true;c.verifiedAt=Date.now();persist();renderConnectors();toast(c.name+" connected")}catch(e){c.verified=false;persist();renderConnectors();toast("Test failed: "+e.message)}}
 async function runConnector(id){const c=P.connectors.find(x=>x.id===id),S=state(),chat=(S.chats||[]).find(x=>x.id===S.cur);if(!c||!chat)return toast("Open a chat first");try{const out=await callConnector(c,{type:"keychat.chat",chat:{id:chat.id,title:chat.title,messages:chat.msgs}}),text=typeof out==="string"?out:(out.text||out.message||JSON.stringify(out));chat.msgs.push({role:"assistant",content:"**"+c.name+"**\n\n"+text,updated:Date.now()});chat.updated=Date.now();app().flush();window.renderAll?.();toast(c.name+" returned a response")}catch(e){toast("Connector failed: "+e.message)}}
-function renderSync(){const s=P.sync,st=$("#kcSyncStatus");if(st)st.textContent=s.lastVerified?"Connected · last live check "+new Date(s.lastVerified).toLocaleString():"Not connected";const a=$("#kcAuto");if(a)a.checked=!!s.auto}
+function renderSync(){
+  const s=P.sync, st=$("#kcSyncStatus"), a=$("#kcAuto");
+  if(a) a.checked=!!s.auto;
+  const sess=kcSession(), hasKC=!!(sess&&kcUrl());
+  const manual=$("#kcSyncManual"), kcBlock=$("#kcSyncKC");
+  if(manual) manual.hidden=hasKC;
+  if(kcBlock) kcBlock.hidden=!hasKC;
+  if(st){
+    if(hasKC) st.textContent=s.lastSync?"Synced with your KC account · "+new Date(s.lastSync).toLocaleString():"Signed in as "+sess.email+". Tap Sync now.";
+    else st.textContent=s.lastVerified?"Connected · last live check "+new Date(s.lastVerified).toLocaleString():"Sign in to sync, or use a custom endpoint below.";
+  }
+}
 let stream=null;
 async function openCamera(){openPanel("media");const v=$("#kcVideo");try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:true});v.srcObject=stream;await v.play();$("#kcMediaState").textContent="Live camera and microphone active"}catch(e){$("#kcMediaState").textContent="Permission unavailable: "+e.message}}
 function stopCamera(){stream?.getTracks().forEach(t=>t.stop());stream=null;const v=$("#kcVideo");if(v)v.srcObject=null}
@@ -73,7 +139,10 @@ const hub=document.createElement("div");hub.id="kcHub";hub.className="kc-hub";hu
 <section class="kc-page" data-kc-page="media"><h2>Live media</h2><p id="kcMediaState">Camera is off. Nothing is uploaded until you attach and send a frame.</p><video id="kcVideo" playsinline muted></video><div class="kc-actions"><button id="kcStartMedia">Start camera + mic</button><button id="kcCapture">Capture frame</button><button id="kcStopMedia">Stop</button></div></section>
 <section class="kc-page" data-kc-page="artifacts"><h2>Artifact version history</h2><p>Generated HTML is versioned on this device and can be opened or exported.</p><div id="kcArtifactList"></div></section>
 <section class="kc-page" data-kc-page="connectors"><h2>Tools & connectors</h2><p>HTTPS webhooks stay off until a live test succeeds. Tokens remain on this device.</p><button id="kcAddConnector">Add webhook connector</button><div id="kcConnectorList"></div></section>
-<section class="kc-page" data-kc-page="sync"><h2>Cross-device continuity</h2><p>Connect your own HTTPS JSON endpoint with GET and PUT support plus browser CORS. Chat content is transferred; model API keys are excluded.</p><label>Endpoint URL<input id="kcSyncUrl" type="url" autocomplete="url" placeholder="https://your-endpoint.example/key-chat"></label><label>Bearer token<input id="kcSyncToken" type="password" autocomplete="off" placeholder="Optional"></label><label class="kc-check"><input id="kcAuto" type="checkbox"> Auto-sync every two minutes while KC is open</label><p id="kcSyncStatus">Not connected</p><div class="kc-actions"><button id="kcVerifySync">Verify</button><button id="kcPull">Pull & merge</button><button id="kcPush">Push</button></div></section></div>`;document.body.appendChild(hub);
+<section class="kc-page" data-kc-page="sync"><h2>Cross-device sync</h2><p>Your chats, settings and resume sync between all your devices through your KC account. API keys are never uploaded.</p>
+<div id="kcSyncKC"><div class="kc-actions"><button id="kcSyncNow">Sync now</button><button id="kcPullKC">Pull from cloud</button><button id="kcPushKC">Push to cloud</button></div></div>
+<label class="kc-check"><input id="kcAuto" type="checkbox"> Auto-sync every two minutes while KC is open</label><p id="kcSyncStatus">Not connected</p>
+<details id="kcSyncManual"><summary>Advanced: custom endpoint</summary><label>Endpoint URL<input id="kcSyncUrl" type="url" autocomplete="url" placeholder="https://your-endpoint.example/key-chat"></label><label>Bearer token<input id="kcSyncToken" type="password" autocomplete="off" placeholder="Optional"></label><div class="kc-actions"><button id="kcVerifySync">Verify</button><button id="kcPull">Pull & merge</button><button id="kcPush">Push</button></div></details></section></div>`;document.body.appendChild(hub);
 tools.onclick=e=>{const b=e.target.closest("[data-open-kc]");if(!b)return;b.dataset.openKc==="media"?openCamera():openPanel(b.dataset.openKc)};
 $("#kcClose").onclick=()=>{stopCamera();hub.classList.remove("show")};hub.addEventListener("click",e=>{if(e.target===hub){stopCamera();hub.classList.remove("show")}});
 hub.querySelector("nav").onclick=e=>{const b=e.target.closest("[data-kc-tab]");if(b)openPanel(b.dataset.kcTab)};
@@ -81,6 +150,9 @@ $("#kcStartMedia").onclick=openCamera;$("#kcStopMedia").onclick=()=>{stopCamera(
 $("#kcAddConnector").onclick=()=>{const name=prompt("Connector name","My webhook");if(!name)return;const url=prompt("HTTPS webhook URL");if(!url)return;if(!/^https:\/\//i.test(url))return toast("Connector URL must use HTTPS");const token=prompt("Bearer token (optional)","")||"";P.connectors.push({id:crypto.randomUUID?.()||String(Date.now()),name:name.trim().slice(0,60),url:url.trim(),token,verified:false});persist();renderConnectors()};
 $("#kcConnectorList").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.testCon)testConnector(b.dataset.testCon);if(b.dataset.runCon)runConnector(b.dataset.runCon);if(b.dataset.delCon){P.connectors=P.connectors.filter(x=>x.id!==b.dataset.delCon);persist();renderConnectors()}};
 $("#kcArtifactList").onclick=e=>{const b=e.target.closest("button");if(!b)return;const f=b.dataset.openArt||b.dataset.dlArt,a=P.artifacts.find(x=>x.finger===f);if(!a)return;if(b.dataset.openArt)openArtifact(a);else download((a.title.replace(/[^a-z0-9]+/gi,"-")||"artifact").toLowerCase()+"-"+a.finger+".html",a.code,"text/html")};
+$("#kcSyncNow").onclick=async()=>{await pullKC();await pushKC()};
+$("#kcPullKC").onclick=()=>pullKC();
+$("#kcPushKC").onclick=()=>pushKC();
 $("#kcSyncUrl").value=P.sync.url||"";$("#kcSyncToken").value=P.sync.token||"";const readCfg=()=>{P.sync.url=$("#kcSyncUrl").value.trim();P.sync.token=$("#kcSyncToken").value;persist()};$("#kcSyncUrl").onchange=readCfg;$("#kcSyncToken").onchange=readCfg;$("#kcAuto").onchange=e=>{P.sync.auto=e.target.checked;persist()};$("#kcVerifySync").onclick=()=>{readCfg();verifySync()};$("#kcPull").onclick=()=>{readCfg();pullSync()};$("#kcPush").onclick=()=>{readCfg();pushSync()};
 openPanel("media");hub.classList.remove("show");renderSync();renderConnectors();captureArtifacts();setInterval(captureArtifacts,4000);setInterval(autoSync,120000)}
 async function ready(){

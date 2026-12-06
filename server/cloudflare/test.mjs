@@ -49,3 +49,9 @@ r=await call({action:'changePassword',session:cara,old:'New-river-88',password:'
 r=await call({action:'login',email:'cara@z.com',password:'Fourth-river-1'}); ok(r.ok,'changed password works');
 ok(!JSON.stringify(db.prepare("SELECT * FROM passwords").all()).includes('Fourth-river-1'),'password never stored in plain text');
 r=await call({action:'deleteAccount',session:cara}); ok(!db.prepare("SELECT 1 FROM passwords WHERE email='cara@z.com'").get(),'delete removes password too');
+
+// ---- checkout and getLicence ----
+r=await call({action:'checkout',session:ann,plan:'month',cur:'usd',origin:'https://kc-app.pages.dev'}); ok(!r.ok&&/not set up/.test(r.error),'checkout without STRIPE_SECRET fails gracefully');
+r=await call({action:'getLicence',session:ann}); ok(r.ok&&r.code===null,'getLicence returns null before any payment');
+db.prepare("INSERT INTO licences(email,code,plan,stripe_session,created_at) VALUES(?,?,?,?,?)").run('ann@x.com','KC-test.sig','month','cs_test',Date.now());
+r=await call({action:'getLicence',session:ann}); ok(r.ok&&r.code==='KC-test.sig'&&r.plan==='month','getLicence returns stored code after payment');

@@ -3,6 +3,15 @@ CREATE TABLE IF NOT EXISTS sync (user_id TEXT NOT NULL, k TEXT NOT NULL, v TEXT 
 CREATE TABLE IF NOT EXISTS codes (email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires INTEGER NOT NULL, tries INTEGER DEFAULT 0, sent_count INTEGER DEFAULT 0, window_start INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS users_last_active ON users(last_active);
 
+CREATE TABLE IF NOT EXISTS licences (
+  email TEXT NOT NULL,
+  code TEXT NOT NULL,
+  plan TEXT NOT NULL,
+  stripe_session TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS licences_email ON licences(email);
+
 CREATE TABLE IF NOT EXISTS passwords (
   email TEXT PRIMARY KEY,
   salt TEXT NOT NULL,

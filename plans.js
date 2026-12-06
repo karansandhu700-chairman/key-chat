@@ -24,7 +24,7 @@ const TIERS=[
  {id:"free", name:"Free", price:{usd:0,inr:0,eur:0,gbp:0,aed:0}, kind:"", tag:"",
   line:"Chat with the free models, or plug in your own API keys",
   has:["Free no-key models","Your own API keys, no markup","Unlimited chats on this device","Artifacts and plugins"],
-  not:["Studio coding","Earn desk","Sync between devices"]},
+  not:["Studio coding","Earn desk","Cross-device sync"]},
  {id:"pro", name:"Pro", price:{usd:5,inr:299,eur:5,gbp:4,aed:19}, kind:"month", tag:"Monthly",
   line:"Everything KC can do, for less than a coffee a month.",
   has:["Everything in Free","Studio: plan, build and spec","Pursue goal mode, 3 tasks at once","Earn desk: offers, leads, invoices","Unlimited plugins and MCP","Every new feature while you are subscribed"],
@@ -33,9 +33,9 @@ const TIERS=[
   line:"The same Pro, paid once a year.",
   has:["Everything in Pro","Two months free compared with monthly"],
   not:[]},
- {id:"sync", name:"Sync", price:{usd:3,inr:249,eur:3,gbp:3,aed:11}, kind:"month", tag:"Optional",
-  line:"The only part with a real monthly cost: your chats on a server, not just this phone.",
-  has:["Chats and settings on every device","Hosted backup, restorable if the phone is lost","Needs the Pro licence"],
+ {id:"sync", name:"Sync", price:{usd:3,inr:249,eur:3,gbp:3,aed:11}, kind:"month", tag:"Included with Pro",
+  line:"Your chats, settings and resume sync between all your devices.",
+  has:["Chats and settings on every device","Hosted backup, restorable if the phone is lost","Included with Pro"],
   not:[]}
 ];
 
@@ -118,6 +118,10 @@ css.textContent=`
 .pw-ai p{margin:8px 0 0;color:var(--muted)}
 .pw-cta{display:block;width:100%;box-sizing:border-box;text-align:center;border:0;border-radius:999px;padding:16px;font-size:17px;font-weight:700;background:var(--text,#111);color:var(--bg,#fff);text-decoration:none}
 .pw-fine{text-align:center;font-size:12.5px;color:var(--muted);margin:10px 0 12px}
+.pw-link{display:block;margin:8px auto;background:none;border:0;color:var(--muted);font-size:13px;text-decoration:underline;cursor:pointer}
+.pw-pay-alt{margin:16px 0;padding:16px;border-radius:14px;background:var(--hover,#f0f0f0)}
+.pw-pay-alt p{margin:0 0 8px;font-weight:600;font-size:14px}
+.pw-cta.ghost{background:var(--hover,#eee);color:var(--text)}
 .pw-pay .pl-steps{margin-bottom:12px}
 .pw-foot{margin-top:18px}
 .pl-note{font-size:12px;color:var(--muted);line-height:1.5;margin:8px 0 0}
@@ -188,6 +192,7 @@ const ROWS=[
  ["Pursue goal mode, 3 tasks at once",false,true],
  ["Earn desk: offers, leads, invoices",false,true],
  ["Unlimited plugins and MCP",false,true],
+ ["Cross-device sync",false,true],
  ["Every new feature first",false,true]
 ];
 const TICK='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17 19 7"/></svg>';
@@ -212,24 +217,61 @@ function render(){
       <div class="pw-ai-row"><span class="dot y"></span><div><b>${tr("Paid models")}</b>${tr("Top models like GPT, Claude and Gemini Pro charge for use. You add your own key and pay the provider directly, at their price. KC adds nothing on top.")}</div></div>
       <p>${tr("Pro pays for the app, not for AI usage. That is why it costs so little.")}</p></div>`;
   if(!D.pro||left<=5){
+    h+=`<button class="pw-cta" data-act="pay">${tr("Upgrade for {1}",amt+(t.kind==="year"?" / "+tr("year"):" / "+tr("month")))}</button>`;
     if(PAYING){
-      h+=`<div class="pw-pay"><ol class="pl-steps"><li>${tr("Pay {1} on Revolut (card, Apple Pay or Revolut).","<b>"+amt+"</b>")}</li><li>${tr("Put your email in the payment note.")}</li><li>${tr("Your licence code arrives by email, usually within 24 hours. Paste it below.")}</li></ol>
-        <a class="pw-cta" href="${esc(REVOLUT_LINK)}" target="_blank" rel="noopener">${tr("Pay {1} with Revolut",amt)}</a></div>`;
+      h+=`<div class="pw-pay-alt"><p>${tr("Or pay with Revolut:")}</p><ol class="pl-steps"><li>${tr("Pay {1} on Revolut (card, Apple Pay or Revolut).","<b>"+amt+"</b>")}</li><li>${tr("Put your email in the payment note.")}</li><li>${tr("Your licence code arrives by email, usually within 24 hours. Paste it below.")}</li></ol>
+        <a class="pw-cta ghost" href="${esc(REVOLUT_LINK)}" target="_blank" rel="noopener">${tr("Pay {1} with Revolut",amt)}</a></div>`;
     } else {
-      h+=`<button class="pw-cta" data-act="pay">${tr("Upgrade for {1}",amt+(t.kind==="year"?" / "+tr("year"):" / "+tr("month")))}</button>`;
+      h+=`<button class="pw-link" data-act="revolut">${tr("Other payment methods")}</button>`;
     }
     h+=`<p class="pw-fine">${tr("Renews only when you pay again. Nothing is charged automatically.")}</p>
       <div class="pl-code"><input id="plCode" placeholder="${tr("Have a code? KC-…")}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Licence code"><button class="btn ghost" data-act="code">${tr("Activate")}</button></div>`;
   }
   h+=`<div class="pw-foot"><div class="pl-seg">${Object.keys(CURS).map(c=>`<button data-cur="${c}" class="${D.cur===c?"on":""}">${c}</button>`).join("")}</div>
       <p class="pl-note">${tr("Monthly Pro lasts 31 days from your code, yearly lasts 366 days. To renew, pay again and you get a new code. Nothing is ever charged automatically, so you stop simply by not paying.")}</p>
-      <p class="pl-note">${tr("Sync between devices: coming later.")} ${tr("Payment is by Revolut on Revolut's own secure page. Your code works on any device.")}</p></div>`;
+      <p class="pl-note">${tr("Card, Apple Pay, Google Pay and Revolut accepted. Your code works on any device.")}</p></div>`;
   q("#plansBody").innerHTML=h;
+}
+async function stripeCheckout(){
+  const acct=window.kcAccount&&window.kcAccount.user&&window.kcAccount.user();
+  if(!acct||!acct.session){ say(tr("Sign in first to upgrade")); return; }
+  const cfg=window.KC_CONFIG||{};
+  if(!cfg.accountsUrl){ say("Payments are not set up yet"); return; }
+  const plan=PICK==="proyear"?"year":"month";
+  try{
+    const r=await fetch(cfg.accountsUrl,{method:"POST",body:JSON.stringify({action:"checkout",session:acct.session,plan:plan,cur:D.cur.toLowerCase(),origin:location.origin})});
+    const j=await r.json();
+    if(!j.ok) throw new Error(j.error||"Payment error");
+    window.open(j.url,"_blank");
+    say(tr("Opening secure checkout…"));
+    pollForLicence(acct.session);
+  }catch(e){ say(e.message); PAYING=true; render(); }
+}
+let pollTimer=0;
+function pollForLicence(sess){
+  clearInterval(pollTimer); let tries=0;
+  pollTimer=setInterval(async()=>{
+    if(++tries>60){ clearInterval(pollTimer); return; }
+    try{
+      const cfg=window.KC_CONFIG||{};
+      const r=await fetch(cfg.accountsUrl,{method:"POST",body:JSON.stringify({action:"getLicence",session:sess})});
+      const j=await r.json();
+      if(j.ok&&j.code){ clearInterval(pollTimer); activateCode(j.code); }
+    }catch(_){}
+  },5000);
+}
+function activateCode(code){
+  verify(code).then(p=>{
+    if(!p){ say("Code verification failed"); return; }
+    if(p.expired){ say("That code has expired"); return; }
+    D.lic=code.replace(/\s+/g,""); D.pro=true; D.licFor=p.n||""; D.licUntil=p.x||""; D.licExpired=false; D.licYear=p.p==="y"; save(); render(); say(tr("Pro is on. Thank you"));
+  });
 }
 q("#plansBody").addEventListener("click",async e=>{
   const t=e.target.closest("[data-cur],[data-act],[data-pick]"); if(!t) return;
   if(t.dataset.pick){ PICK=t.dataset.pick; render(); return; }
-  if(t.dataset.act==="pay"){ PAYING=true; render(); return; }
+  if(t.dataset.act==="pay"){ stripeCheckout(); return; }
+  if(t.dataset.act==="revolut"){ PAYING=true; render(); return; }
   if(t.dataset.cur&&CURS[t.dataset.cur]){ D.cur=t.dataset.cur; D.curSet=true; save(); render(); return; }
   if(t.dataset.act==="code"){
     const code=(q("#plCode")||{}).value||"";
@@ -251,6 +293,15 @@ document.addEventListener("click",e=>{
 
 /* Studio sends unlicensed visitors here with #plans. */
 if(location.hash==="#plans") setTimeout(open,0);
+
+/* After Stripe checkout redirect (?paid=1): poll for the licence. */
+if(new URLSearchParams(location.search).get("paid")==="1"){
+  history.replaceState(null,"",location.pathname+location.hash);
+  setTimeout(()=>{
+    const acct=window.kcAccount&&window.kcAccount.user&&window.kcAccount.user();
+    if(acct&&acct.session){ say(tr("Checking your payment…")); open(); pollForLicence(acct.session); }
+  },500);
+}
 
 window.kcPlan={ pro:()=>D.pro, sync:()=>D.pro&&D.sync, has:has, need:need, use:bump, usedToday:usedToday, open:open, testMode:()=>false, verify:verify };
 })();
