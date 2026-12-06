@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT, country TEXT, lang TEXT, tz TEXT, plan TEXT DEFAULT 'Free', pro_until TEXT, signin TEXT, created_at TEXT NOT NULL, last_active TEXT NOT NULL, status TEXT DEFAULT 'Active');
+CREATE TABLE IF NOT EXISTS sync (user_id TEXT NOT NULL, k TEXT NOT NULL, v TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, k));
+CREATE TABLE IF NOT EXISTS codes (email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires INTEGER NOT NULL, tries INTEGER DEFAULT 0, sent_count INTEGER DEFAULT 0, window_start INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS users_last_active ON users(last_active);
