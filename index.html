@@ -1699,7 +1699,7 @@ async function generateImage(said, signal){
       try{
         let out;
         if(r.kind==="gemini"){
-          const imageConfig={aspectRatio:sq?"1:1":tall?"9:16":"16:9"};
+          const imageConfig={aspectRatio:sq?"1:1":tall?"9:16":"16:9"}; if(/gemini-3/.test(m)) imageConfig.imageSize=plan.hi?"4K":"2K";
           const resp=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:"POST",signal,
             headers:{"Content-Type":"application/json","x-goog-api-key":S.keys.google.key},
             body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:["IMAGE"],imageConfig}})});
