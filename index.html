@@ -2490,6 +2490,12 @@ Use XML tags; one or more per reply; then wait for results:
 <write path="x">full file content</write>
 <edit path="x"><find>exact unique text</find><replace>new text</replace></edit>
 <delete path="x"/>   <run>javascript to test logic; use console.log</run>   <preview/>   <todo>short list</todo>
+Web tools — use [[do: tool | args]] on its own line to search the web, research competitors, or gather real data:
+  [[do: web-search | search query]]  [[do: web-read | URL]]  [[do: web-scrape | URL | what to extract]]
+  [[do: instagram-search | keyword]]  [[do: instagram-profile | username]]
+  [[do: youtube-search | query]]  [[do: youtube-channel | name]]  [[do: youtube-video | URL]]
+  [[do: compare | A vs B]]  [[do: analyse | URL or topic]]
+Use web tools to get REAL data before writing content. Research first, then create files with real facts.
 Rules: read a file before editing it. Make sites static (index.html + css/js files, no build step; CDN libs allowed). Keep replies short. When done, say what you built and that the user can tap Preview or Deploy. Never invent file contents you have not read. Do not put secrets in files.
 Files now: ${Object.keys(F).join(", ")||"(empty)"}${rules}`;
 }
@@ -2506,7 +2512,7 @@ function buildPage(a=A()){
   h=h.replace(/<script([^>]*)><\/script>/g,(m,at)=>{ const p=(at.match(/src=["']([^"']+)["']/)||[])[1]; return p&&F[p]!=null?`<script${at.replace(/src=["'][^"']+["']/,"")}>${F[p].replace(/<\/script/g,"<\\/script")}<\/script>`:m; });
   return h; }
 function openPreview(){ const h=buildPage(); if(h==null){ toast("No index.html yet"); return false; } $("#previewFrame").srcdoc=h; openSheet("#preview"); return true; }
-async function execTools(text,a=A()){
+async function execTools(text,a=A(),signal){
   const F=a.files, out=[], re=/<(write|edit|read|delete|ls|search|run|todo|preview)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g; let m, n=0;
   const ro=a.mode==="plan";
   while((m=re.exec(text))&&n<12){ n++; const [,t,at,body]=m, p=((at.match(/path="([^"]*)"/)||[])[1]||"").replace(/^\/+/,"");
@@ -2526,6 +2532,29 @@ async function execTools(text,a=A()){
     else if(t==="run"){ const r=await runJS(body||""); out.push("run result:\n"+(r.out||"")+(r.err?"\nERROR "+r.err:"")+(r.ret?"\n=> "+r.ret:"")); }
     else if(t==="todo") out.push("todo noted");
     else if(t==="preview"){ out.push(buildPage(a)==null?"preview: no index.html yet":"preview ready (user can tap Preview)"); }
+  }
+  /* Handle [[do: tool | args]] web action tags from agents */
+  const doRe=/\[\[do:\s*([a-z][\w-]*)\s*\|\s*([^\]]*)\]\]/gi; let dm;
+  const WEB_TOOLS=new Set(["web-search","web-read","web-scrape","instagram-search","instagram-profile","youtube-search","youtube-channel","youtube-video","compare","analyse","analyze"]);
+  while((dm=doRe.exec(text))&&n<16){ const tool=dm[1].toLowerCase(), args=dm[2].trim();
+    if(!WEB_TOOLS.has(tool)) continue; n++;
+    const realTool=tool==="analyze"?"analyse":tool;
+    let searchPrompt="";
+    if(realTool==="web-search") searchPrompt=`Search the web for: ${args}\n\nReturn the top 10 results with title, URL, and a 1-line summary each.`;
+    else if(realTool==="web-read") searchPrompt=`Read and summarise this webpage: ${args}\n\nExtract the main content, key facts, prices, and important details.`;
+    else if(realTool==="web-scrape") searchPrompt=`Read this webpage and extract the specific data requested: ${args}\n\nReturn structured data.`;
+    else if(realTool==="instagram-search") searchPrompt=`Search Instagram for: ${args}\n\nFind top accounts, posts, or hashtags. For each: username, followers, content type, relevance.`;
+    else if(realTool==="instagram-profile") searchPrompt=`Look up this Instagram profile: ${args}\n\nReport: username, bio, followers, posting frequency, content style, engagement.`;
+    else if(realTool==="youtube-search") searchPrompt=`Search YouTube for: ${args}\n\nFind top 10 videos: title, channel, views, upload date, why it ranks.`;
+    else if(realTool==="youtube-channel") searchPrompt=`Analyse this YouTube channel: ${args}\n\nReport: subscribers, total videos, upload frequency, top topics, average views.`;
+    else if(realTool==="youtube-video") searchPrompt=`Analyse this YouTube video: ${args}\n\nReport: title, channel, views, likes, duration, key takeaways.`;
+    else if(realTool==="compare") searchPrompt=`Compare: ${args}\n\nMake a detailed comparison table with pricing, features, pros, cons, verdict.`;
+    else if(realTool==="analyse") searchPrompt=`Analyse: ${args}\n\nExtract key insights, numbers, trends, strengths, weaknesses. Actionable takeaways.`;
+    try{
+      const webApi=[{role:"user",content:searchPrompt}];
+      const r=await routeChat(webApi,{vision:false,search:true},()=>{},signal||new AbortController().signal);
+      out.push(`[${realTool}] ${args}:\n${(r.text||"").slice(0,8000)}`);
+    }catch(e){ out.push(`[${realTool}] ${args}: error — ${e.message}`); }
   }
   save(); return {out:out.join("\n\n"), n};
 }
@@ -2590,13 +2619,13 @@ async function agentSend(){
     for(let step=0;step<maxSteps&&!ctl.signal.aborted;step++){
       while(a.queue&&a.queue.length) a.msgs.push({role:"user",content:"(Sent while you were working) "+a.queue.shift()});
       const ai={role:"assistant",content:"",t:Date.now()}; a.msgs.push(ai); renderAgent();
-      const api=[{role:"system",content:agentSystem(a)+(goal?GOAL_RULES:"")+"\n"+(S.system||"")+(codeLib?"\n\nSKILL FROM KEY CHAT'S LIBRARY ("+codeLib.name+"). Follow it where it fits:\n"+codeLib.text:"")}, ...a.msgs.slice(0,-1).slice(-20).map(m=>({role:m.role==="assistant"?"assistant":"user",content:m.content.slice(0,9000)}))];
+      const api=[{role:"system",content:agentSystem(a)+(goal?GOAL_RULES:"")+"\n"+(S.system||"")+(codeLib?"\n\nSKILL FROM KEY CHAT'S LIBRARY ("+codeLib.name+"). Follow it where it fits:\n"+codeLib.text:"")}, ...a.msgs.slice(0,-1).slice(-30).map(m=>({role:m.role==="assistant"?"assistant":"user",content:m.content.slice(0,9000)}))];
       const opts={vision:false,search:false}; if(a.model) opts.pin=a.model;
       let raf=0; const r=await routeChat(api,opts,t=>{ cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ ai.content=t; renderAgent(); }); },ctl.signal);
       cancelAnimationFrame(raf); ai.content=r.text; ai.model=r.meta&&r.meta.model; addUse(api.reduce((n,m)=>n+m.content.length,0)+r.text.length); renderAgent();
       const dels=[...r.text.matchAll(/<delete path="([^"]*)"/g)].map(m=>m[1]);
       if(dels.length && S.agentApprove!=="me" && !await approve({tag:"Deletes files",who:"Code",title:`Code wants to delete ${dels.length} file${dels.length>1?"s":""}`,rows:dels.slice(0,5).map(d=>["File",d,""])})){ rejected=true; a.msgs.push({role:"user",tool:true,content:"Tool results:\nThe user rejected the delete. Do not delete files; ask what they want instead."}); break; }
-      const before=snapFiles(a.files); const res=await execTools(r.text,a); const ch=fileChanges(before,a.files); if(ch.length) changed=true;
+      const before=snapFiles(a.files); const res=await execTools(r.text,a,ctl.signal); const ch=fileChanges(before,a.files); if(ch.length) changed=true;
       if(!res.n){
         if(!checked && changed && a.mode!=="plan" && S.aCheck!==false && buildPage(a)!=null && step<maxSteps-1){ checked=true; const pc=await pageCheck(a);
           if(pc.errors&&pc.errors.length){ a.msgs.push({role:"user",tool:true,check:true,content:"Tool results:\nAutomatic page check found problems:\n"+pc.errors.join("\n")+"\nFix them, then give a short summary."}); renderAgent(); continue; } }
