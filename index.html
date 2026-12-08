@@ -1470,13 +1470,8 @@ const NONCHAT=/embed|flux|dreamshaper|diffusion|sdxl|animerge|pony|deliberate|wh
 function st(p,m){ const k=p+"|"+m; return S.stats[k] || (S.stats[k]={ok:0,fail:0,lat:0,cool:0,last:""}); }
 function score(e,i){ const s=st(e.p,e.m), n=s.ok+s.fail, fr=n?s.fail/n:0; return i + (s.lat? s.lat/4000 : 0.5) + fr*4; }
 function kcCloudAvailable(){ return !!(window.kcPlan?.pro() && window.KC_CONFIG?.accountsUrl && window.kcAccount?.user()?.session); }
-async function kcCloudChat(messages, model, provider, signal){
-  const cfg=window.KC_CONFIG, acct=window.kcAccount.user();
-  const r=await fetch(cfg.accountsUrl+"/ai",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({session:acct.session,provider:provider,body:{model:model,messages:messages,stream:false}}),signal});
-  const j=await r.json(); if(!r.ok) throw new Error(j.error||"KC AI error");
-  return {text:(j.choices?.[0]?.message?.content||""),meta:{model:j.model||model,provider:"kc-cloud"}};
-}
+function kcCloudEndpoint(){ return (window.KC_CONFIG?.accountsUrl||"")+"/ai"; }
+function kcCloudBody(provider, model, messages){ const s=window.kcAccount?.user()?.session; return JSON.stringify({session:s,provider:provider,body:{model:model,messages:messages,stream:true}}); }
 function candidates({vision, search}){
   if(search){
     if(S.platinum?.profile==="private") return [];
@@ -1516,7 +1511,7 @@ async function* sse(resp){
     let i; while((i=buf.indexOf("\n"))>=0){ const line=buf.slice(0,i).trim(); buf=buf.slice(i+1);
       if(!line.startsWith("data:")) continue; const data=line.slice(5).trim(); if(data==="[DONE]") return; try{ yield JSON.parse(data); }catch{} } }
 }
-async function errText(r){ try{ const j=await r.json(); return j.error?.message||j.message||j.detail||JSON.stringify(j).slice(0,140); }catch{ return r.statusText||""; } }
+async function errText(r){ try{ const j=await r.json(); return (typeof j.error==="string"?j.error:j.error?.message)||j.message||j.detail||JSON.stringify(j).slice(0,140); }catch{ return r.statusText||""; } }
 const netWhy = e => /Failed to fetch|NetworkError|Load failed|fetch/i.test(e.message||"") ? "couldn't connect (the provider may block browser apps; try your relay)" : (e.message||"network error");
 
 /* ============ Deep thinking ============
@@ -1584,17 +1579,15 @@ async function routeChat(messages, opts, onToken, signal){
     signal.addEventListener("abort",onAbort); let to=setTimeout(()=>ctl.abort("timeout"),sp.timeout);
     let got="", model=e.m;
     try{
-      /* KC Cloud: Pro users without their own key — route through KC server */
-      if(e.kcCloud){
-        const r=await kcCloudChat(messages,e.m,e.p,ctl.signal);
-        clearTimeout(to); signal.removeEventListener("abort",onAbort);
-        got=r.text||""; if(!got.trim()) throw new Error("empty answer");
-        onToken(got); const ms=Math.round(performance.now()-tStart);
-        trail.push({p:"kc-cloud",m:e.m,ok:true,ms});
-        return {text:got, meta:{p:"kc-cloud",provider:"KC Cloud AI",model:r.meta?.model||e.m,ms,failovers:trail.length-1,trail}};
+      /* Build the fetch: KC Cloud (Pro users, no key) or direct provider */
+      let resp;
+      const isCloud=!!e.kcCloud;
+      if(isCloud){
+        resp=await fetch(kcCloudEndpoint(),{method:"POST",headers:{"Content-Type":"application/json"},body:kcCloudBody(e.p,e.m,messages),signal:ctl.signal});
+      } else {
+        const headers=authHeaders(e.p); if(e.p==="openrouter") headers["X-Title"]="KC";
+        resp=await fetch(endpoint(e.p,"/chat/completions"),{method:"POST",headers,body:JSON.stringify({model:e.m,messages,stream:true}),signal:ctl.signal});
       }
-      const headers=authHeaders(e.p); if(e.p==="openrouter") headers["X-Title"]="KC";
-      const resp=await fetch(endpoint(e.p,"/chat/completions"),{method:"POST",headers,body:JSON.stringify({model:e.m,messages,stream:true}),signal:ctl.signal});
       if(!resp.ok){
         const err=new Error(`${resp.status} ${await errText(resp)}`.trim()); err.status=resp.status;
         if(resp.status===401||resp.status===403) S.pcool[e.p]=Date.now()+10*60_000;   /* needs consent or a key: stop asking for a while */
@@ -1627,9 +1620,10 @@ async function routeChat(messages, opts, onToken, signal){
       clearTimeout(to); signal.removeEventListener("abort",onAbort);
       got=got.trim(); if(!got){ s.cool=Date.now()+COOLDOWN_MS; throw new Error("empty answer"); }
       const ms=Math.round(performance.now()-tStart); s.ok++; s.lat=s.lat?Math.round(s.lat*.7+ms*.3):ms; s.last="ok";
-      trail.push({p:e.p,m:e.m,ok:true,ms});
+      const pLabel=isCloud?"kc-cloud":e.p, pName=isCloud?"KC Cloud AI":(PROVIDERS[e.p]?.name||e.p);
+      trail.push({p:pLabel,m:e.m,ok:true,ms});
       const fallback = S.mode==="fixed" && S.fixed && !(e.p===S.fixed.p && e.m===S.fixed.m) && !pinAllowed ? S.fixed.m : null;
-      return {text:got, meta:{p:e.p,provider:PROVIDERS[e.p].name,model,ms:Math.round(performance.now()-t0),failovers:trail.length-1,trail,fallback}};
+      return {text:got, meta:{p:pLabel,provider:pName,model,ms:Math.round(performance.now()-t0),failovers:trail.length-1,trail,fallback}};
     }catch(err){
       clearTimeout(to); signal.removeEventListener("abort",onAbort);
       if(signal.aborted){ if(got) return {text:got,meta:{p:e.p,provider:PROVIDERS[e.p].name,model,ms:Math.round(performance.now()-t0),failovers:trail.length,trail,stopped:true}}; break; }
