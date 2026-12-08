@@ -1469,8 +1469,21 @@ const spd=()=>SPEED[S.speed]||SPEED.balanced;
 const NONCHAT=/embed|flux|dreamshaper|diffusion|sdxl|animerge|pony|deliberate|whisper|tts|rerank|moderation|imagen|dall-?e|-image\b/i;
 function st(p,m){ const k=p+"|"+m; return S.stats[k] || (S.stats[k]={ok:0,fail:0,lat:0,cool:0,last:""}); }
 function score(e,i){ const s=st(e.p,e.m), n=s.ok+s.fail, fr=n?s.fail/n:0; return i + (s.lat? s.lat/4000 : 0.5) + fr*4; }
+function kcCloudAvailable(){ return !!(window.kcPlan?.pro() && window.KC_CONFIG?.accountsUrl && window.kcAccount?.user()?.session); }
+async function kcCloudChat(messages, model, provider, signal){
+  const cfg=window.KC_CONFIG, acct=window.kcAccount.user();
+  const r=await fetch(cfg.accountsUrl+"/ai",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({session:acct.session,provider:provider,body:{model:model,messages:messages,stream:false}}),signal});
+  const j=await r.json(); if(!r.ok) throw new Error(j.error||"KC AI error");
+  return {text:(j.choices?.[0]?.message?.content||""),meta:{model:j.model||model,provider:"kc-cloud"}};
+}
 function candidates({vision, search}){
-  if(search) return S.platinum?.profile==="private" ? [] : configured("groq") ? [{...SEARCH_MODEL,on:true}] : [];
+  if(search){
+    if(S.platinum?.profile==="private") return [];
+    if(configured("groq")) return [{...SEARCH_MODEL,on:true}];
+    if(kcCloudAvailable()) return [{p:"groq",m:"groq/compound",on:true,kcCloud:true}];
+    return [];
+  }
   let list=S.chain.filter(e=>e.on && configured(e.p) && !NONCHAT.test(e.m));
   if(S.platinum?.profile==="private"||window.KeyChatLocalOnly?.enabled) list=list.filter(e=>PROVIDERS[e.p]?.tier==="local"&&(PROVIDERS[e.p].phone||!window.KeyChatLocalOnly?.enabled||/^https?:\/\/(localhost|127\.)/.test(endpoint(e.p,""))));
   if(vision) list=list.filter(e=>isVision(e.m));
@@ -1478,7 +1491,13 @@ function candidates({vision, search}){
     const isF=e=>e.p===S.fixed.p && e.m===S.fixed.m, f=list.filter(isF);
     return [...f, ...candidatesRest(list.filter(e=>!isF(e)))];
   }
-  return candidatesRest(list);
+  const sorted=candidatesRest(list);
+  /* KC Cloud fallback: if Pro user and all models are cooling or empty, offer KC Cloud models */
+  if(kcCloudAvailable() && (!sorted.length || sorted.every(e=>st(e.p,e.m).cool>Date.now()))){
+    const cloud=[{p:"groq",m:"llama-3.3-70b-versatile",on:true,kcCloud:true},{p:"google",m:"gemini-flash-lite-latest",on:true,kcCloud:true},{p:"mistral",m:"mistral-small-latest",on:true,kcCloud:true}];
+    return [...sorted,...cloud.filter(c=>!sorted.some(s=>s.p===c.p&&s.m===c.m))];
+  }
+  return sorted;
 }
 function candidatesRest(list){
   const now=Date.now();
@@ -1543,7 +1562,7 @@ async function deepAnswer(apiMsgs, opts, onToken, signal){
 }
 async function routeChat(messages, opts, onToken, signal){
   const cl=candidates(opts), privateMode=S.platinum?.profile==="private", pinAllowed=opts.pin&&configured(opts.pin.p)&&(!privateMode||PROVIDERS[opts.pin.p]?.tier==="local"), list=pinAllowed?[opts.pin,...cl.filter(e=>!(e.p===opts.pin.p&&e.m===opts.pin.m))]:cl, trail=[], t0=performance.now();
-  if(!list.length) throw Object.assign(new Error(S.platinum?.profile==="private" ? "Private profile needs an active local provider. Open Platinum Intelligence → Manage models." : opts.search ? "Web search needs a free Groq API key. Get one at console.groq.com/keys (free, 30 seconds), then add it in Settings → API Keys → Groq." :
+  if(!list.length) throw Object.assign(new Error(S.platinum?.profile==="private" ? "Private profile needs an active local provider. Open Platinum Intelligence → Manage models." : opts.search ? "Web search needs either KC Pro (includes search) or a free Groq API key. Upgrade in Plans, or get a free key at console.groq.com/keys and add it in Settings → API Keys → Groq." :
     opts.vision ? "None of your active models can read photos. Switch on OVH's Qwen2.5-VL model, or add a free Google Gemini key." :
     (window.KeyChatLocalOnly?.enabled ? "Local-only mode is on, so only KC's own model can answer, and it isn't downloaded yet. Open Centres → AI Model Centre → KC model to download it." : "All free AI models are busy right now. Try again in a few seconds, or add a free API key in Settings → API Keys for faster, more reliable responses.")),{trail,fix:window.KeyChatLocalOnly?.enabled?undefined:"key"});
   S.pcool ||= {}; let pfail={}, tries=0; const sp=spd();
@@ -1565,6 +1584,15 @@ async function routeChat(messages, opts, onToken, signal){
     signal.addEventListener("abort",onAbort); let to=setTimeout(()=>ctl.abort("timeout"),sp.timeout);
     let got="", model=e.m;
     try{
+      /* KC Cloud: Pro users without their own key — route through KC server */
+      if(e.kcCloud){
+        const r=await kcCloudChat(messages,e.m,e.p,ctl.signal);
+        clearTimeout(to); signal.removeEventListener("abort",onAbort);
+        got=r.text||""; if(!got.trim()) throw new Error("empty answer");
+        onToken(got); const ms=Math.round(performance.now()-tStart);
+        trail.push({p:"kc-cloud",m:e.m,ok:true,ms});
+        return {text:got, meta:{p:"kc-cloud",provider:"KC Cloud AI",model:r.meta?.model||e.m,ms,failovers:trail.length-1,trail}};
+      }
       const headers=authHeaders(e.p); if(e.p==="openrouter") headers["X-Title"]="KC";
       const resp=await fetch(endpoint(e.p,"/chat/completions"),{method:"POST",headers,body:JSON.stringify({model:e.m,messages,stream:true}),signal:ctl.signal});
       if(!resp.ok){
@@ -2136,7 +2164,7 @@ async function answer(c, want){
       save(); renderAll();
     }catch(e){
       const msg=e.fix==="key" || /key/i.test(e.message)
-        ? "🔑 **Web search needs a free API key**\n\nTo enable web search, add a free Groq key:\n1. Go to [console.groq.com/keys](https://console.groq.com/keys)\n2. Sign up (free) and create a key\n3. In KC, tap ⚙️ Settings → API Keys → Groq → paste it\n\nIt takes 30 seconds and unlocks web search, Instagram research, YouTube analysis and more."
+        ? "🔑 **Web search needs KC Pro or a free API key**\n\nTwo ways to enable web search:\n\n**Option 1 — KC Pro ($5/mo):** Upgrade in Plans. Search, Groq, Gemini and Mistral included — no keys needed.\n\n**Option 2 — Free Groq key:**\n1. Go to [console.groq.com/keys](https://console.groq.com/keys)\n2. Sign up (free) and create a key\n3. In KC, tap ⚙️ Settings → API Keys → Groq → paste it"
         : "⚠️ Web search hit a temporary issue. Try again in a moment.";
       c.msgs.push({role:"assistant",content:msg,ts:Date.now()}); save(); renderAll();
     }

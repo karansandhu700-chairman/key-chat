@@ -27,11 +27,11 @@ const TIERS=[
   not:["Studio coding","Earn desk","Cross-device sync"]},
  {id:"pro", name:"Pro", price:{usd:5,inr:299,eur:5,gbp:4,aed:19}, kind:"month", tag:"Monthly",
   line:"Everything KC can do, for less than a coffee a month.",
-  has:["Everything in Free","Studio: plan, build and spec","Pursue goal mode, 3 tasks at once","Earn desk: offers, leads, invoices","Unlimited plugins and MCP","Every new feature while you are subscribed"],
+  has:["Everything in Free","KC Cloud AI: web search, Groq, Gemini, Mistral — no keys needed","500 AI requests/day through KC servers","Studio: plan, build and spec","Pursue goal mode, 3 tasks at once","Earn desk: offers, leads, invoices","Unlimited plugins and MCP","Every new feature while you are subscribed"],
   not:[]},
  {id:"proyear", name:"Pro yearly", price:{usd:49,inr:2999,eur:49,gbp:39,aed:179}, kind:"year", tag:"2 months free",
   line:"The same Pro, paid once a year.",
-  has:["Everything in Pro","Two months free compared with monthly"],
+  has:["Everything in Pro","KC Cloud AI included — 500 requests/day","Two months free compared with monthly"],
   not:[]},
  {id:"sync", name:"Sync", price:{usd:3,inr:249,eur:3,gbp:3,aed:11}, kind:"month", tag:"Included with Pro",
   line:"Your chats, settings and resume sync between all your devices.",
@@ -188,6 +188,9 @@ const ROWS=[
  ["Files, PDFs, photos and voice",true,true],
  ["Code and run on your phone",true,true],
  ["Personal AI agents",true,true],
+ ["KC Cloud AI (no keys needed)",false,true],
+ ["Web search, Instagram, YouTube research",false,true],
+ ["500 AI requests/day through KC",false,true],
  ["Studio: plan, build and spec",false,true],
  ["Pursue goal mode, 3 tasks at once",false,true],
  ["Earn desk: offers, leads, invoices",false,true],
@@ -213,9 +216,10 @@ function render(){
       ${ROWS.map(r=>`<div class="pw-row"><span>${tr(r[0])}</span><span class="c">${r[1]?TICK:"–"}</span><span class="c pro">${r[2]?TICK:"–"}</span></div>`).join("")}</div>`;
   h+=`<div class="pw-ai"><b>${tr("Who pays for the AI?")}</b>
       <div class="pw-ai-row"><span class="dot g"></span><div><b>${tr("Free models")}</b>${tr("Work with no key and no payment. They have daily limits set by the provider.")}</div></div>
-      <div class="pw-ai-row"><span class="dot g"></span><div><b>${tr("Free keys")}</b>${tr("Google, Groq and others give free API keys. Paste one in Settings for faster models.")}</div></div>
-      <div class="pw-ai-row"><span class="dot y"></span><div><b>${tr("Paid models")}</b>${tr("Top models like GPT, Claude and Gemini Pro charge for use. You add your own key and pay the provider directly, at their price. KC adds nothing on top.")}</div></div>
-      <p>${tr("Pro pays for the app, not for AI usage. That is why it costs so little.")}</p></div>`;
+      <div class="pw-ai-row"><span class="dot g"></span><div><b>${tr("KC Cloud AI (Pro)")}</b>${tr("Pro includes Groq, Gemini and Mistral through KC — no API keys needed. 500 requests/day, web search included.")}</div></div>
+      <div class="pw-ai-row"><span class="dot g"></span><div><b>${tr("Free keys")}</b>${tr("Google, Groq and others give free API keys. Paste one in Settings for even faster, direct access.")}</div></div>
+      <div class="pw-ai-row"><span class="dot y"></span><div><b>${tr("Paid models")}</b>${tr("Top models like GPT, Claude and Gemini Pro charge for use. You add your own key and pay the provider directly. KC adds nothing on top.")}</div></div>
+      <p>${tr("Free users bring their own keys. Pro includes KC Cloud AI so you can start chatting and searching instantly.")}</p></div>`;
   if(!D.pro||left<=5){
     h+=`<button class="pw-cta" data-act="pay">${tr("Upgrade for {1}",amt+(t.kind==="year"?" / "+tr("year"):" / "+tr("month")))}</button>`;
     if(PAYING){

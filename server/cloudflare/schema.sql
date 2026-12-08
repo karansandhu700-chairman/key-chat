@@ -21,3 +21,14 @@ CREATE TABLE IF NOT EXISTS passwords (
   locked_until INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS ai_usage (
+  email TEXT NOT NULL,
+  day TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  requests INTEGER NOT NULL DEFAULT 0,
+  tokens_in INTEGER NOT NULL DEFAULT 0,
+  tokens_out INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (email, day, provider)
+);
+CREATE INDEX IF NOT EXISTS ai_usage_day ON ai_usage(day);

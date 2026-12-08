@@ -33,6 +33,11 @@ export default {
       try { return await stripeWebhook(req, env, cors); }
       catch (e) { return out({ ok: false, error: String(e && e.message || e) }, 400); }
     }
+    /* AI proxy: Pro users send AI requests through KC, we inject our API keys */
+    if (req.method === "POST" && url.pathname === "/ai") {
+      try { return await aiProxy(req, env, cors); }
+      catch (e) { return out({ ok: false, error: String(e && e.message || e) }, 400); }
+    }
     if (req.method !== "POST") return out({ ok: false, error: "Use POST" }, 405);
     if (allowed.length && origin && !allowed.includes(origin)) return out({ ok: false, error: "This site may not use KC accounts." }, 403);
     let q;
@@ -314,6 +319,64 @@ async function signLicence(env, email, plan) {
 function licExpiry(plan) {
   const d = new Date(Date.now() + (plan === "year" ? 366 : 31) * 864e5);
   return d.toISOString().slice(0, 10);
+}
+
+/* ---------- AI Proxy: Pro users get API access through KC's keys ---------- */
+const AI_PROVIDERS = {
+  groq:    { base: "https://api.groq.com/openai/v1", envKey: "GROQ_KEY" },
+  google:  { base: "https://generativelanguage.googleapis.com/v1beta/openai", envKey: "GOOGLE_KEY" },
+  mistral: { base: "https://api.mistral.ai/v1", envKey: "MISTRAL_KEY" },
+  openrouter: { base: "https://openrouter.ai/api/v1", envKey: "OPENROUTER_KEY" },
+  cerebras: { base: "https://api.cerebras.ai/v1", envKey: "CEREBRAS_KEY" },
+};
+const AI_DAILY_LIMIT = 500; /* requests per user per day across all providers */
+
+async function aiProxy(req, env, corsHeaders) {
+  const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  let q;
+  try { q = JSON.parse(await req.text()); } catch { return out({ ok: false, error: "Bad request" }, 400); }
+
+  /* Auth: verify session token and check Pro status */
+  if (!q.session) return out({ ok: false, error: "Sign in to use KC AI" }, 401);
+  const u = await session(env, q.session);
+  const row = await env.DB.prepare("SELECT plan, pro_until FROM users WHERE email=?").bind(u.email).first();
+  if (!row || !/pro/i.test(row.plan || "")) return out({ ok: false, error: "KC Pro needed. Upgrade in Plans to use KC AI models.", fix: "pro" }, 403);
+  if (row.pro_until && row.pro_until < new Date().toISOString().slice(0, 10)) return out({ ok: false, error: "Your Pro has expired. Renew to keep using KC AI.", fix: "pro" }, 403);
+
+  /* Rate limit: daily cap */
+  const day = new Date().toISOString().slice(0, 10);
+  const usage = await env.DB.prepare("SELECT SUM(requests) as total FROM ai_usage WHERE email=? AND day=?").bind(u.email, day).first();
+  const used = usage?.total || 0;
+  if (used >= AI_DAILY_LIMIT) return out({ ok: false, error: `Daily limit reached (${AI_DAILY_LIMIT} requests). Resets at midnight UTC.` }, 429);
+
+  /* Provider: which AI to call */
+  const provider = AI_PROVIDERS[q.provider];
+  if (!provider) return out({ ok: false, error: "Unknown provider: " + q.provider }, 400);
+  const apiKey = env[provider.envKey];
+  if (!apiKey) return out({ ok: false, error: "This AI provider is not configured yet." }, 503);
+
+  /* Forward the request */
+  const path = q.path || "/chat/completions";
+  const target = provider.base + path;
+  const headers = { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey };
+  if (q.provider === "openrouter") headers["X-Title"] = "KC";
+  if (q.provider === "google") { headers["x-goog-api-key"] = apiKey; delete headers.Authorization; }
+  const body = JSON.stringify(q.body || {});
+
+  const resp = await fetch(target, { method: "POST", headers, body });
+
+  /* Track usage */
+  const tokIn = 0, tokOut = 0; /* actual token counts come from the response, but we track requests for now */
+  await env.DB.prepare("INSERT INTO ai_usage(email,day,provider,requests,tokens_in,tokens_out) VALUES(?,?,?,1,0,0) ON CONFLICT(email,day,provider) DO UPDATE SET requests=requests+1")
+    .bind(u.email, day, q.provider).run();
+
+  /* Stream or return */
+  if (q.body?.stream) {
+    const outHeaders = { ...corsHeaders, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" };
+    return new Response(resp.body, { status: resp.status, headers: outHeaders });
+  }
+  const result = await resp.json();
+  return new Response(JSON.stringify(result), { status: resp.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
 
 /* A landscape A4 table of every customer, real text (Helvetica). */
