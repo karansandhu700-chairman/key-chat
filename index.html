@@ -1692,6 +1692,39 @@ async function generateImage(said, signal){
       return {data, w, h, plan, prompt, meta:{p:r.p,provider:PROVIDERS[r.p].name,model:m,ms:Math.round(performance.now()-t0),failovers:trail.length-1,trail,prompt}};
     }catch(err){ if(signal.aborted) throw Object.assign(new Error("Stopped."),{stopped:true,trail}); trail.push({p:r.p,m,ok:false,why:err instanceof TypeError?netWhy(err):err.message}); }
   }
+  /* Retry once after 8s if all failures were rate limits (429) */
+  if(trail.length && trail.every(t=>!t.ok && /429/.test(t.why)) && !signal.aborted){
+    await new Promise(r=>setTimeout(r,8000));
+    if(!signal.aborted) for(const r of IMAGE_ROUTES.filter(r=>configured(r.p))) for(const m of r.models){
+      try{
+        let out;
+        if(r.kind==="gemini"){
+          const imageConfig={aspectRatio:sq?"1:1":tall?"9:16":"16:9"};
+          const resp=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:"POST",signal,
+            headers:{"Content-Type":"application/json","x-goog-api-key":S.keys.google.key},
+            body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:["IMAGE"],imageConfig}})});
+          if(!resp.ok) throw new Error(`${resp.status} ${await errText(resp)}`);
+          const j=await resp.json(); const part=(j.candidates?.[0]?.content?.parts||[]).find(x=>(x.inlineData||x.inline_data)?.data);
+          const d=part&&(part.inlineData||part.inline_data); if(!d) throw new Error("no image returned");
+          out="data:"+(d.mimeType||d.mime_type||"image/png")+";base64,"+d.data;
+        } else {
+          const body={model:m,prompt,n:1};
+          if(r.kind==="openai"){ body.size=sq?"1024x1024":tall?"1024x1536":"1536x1024"; body.quality="high"; }
+          else if(r.kind==="together"){ Object.assign(body, sq?{width:1440,height:1440}:tall?{width:816,height:1440}:{width:1440,height:816}); body.response_format="base64"; }
+          else { body.size="1024x1024"; body.response_format="b64_json"; }
+          const resp=await fetch(endpoint(r.p,"/images/generations"),{method:"POST",headers:authHeaders(r.p),signal,body:JSON.stringify(body)});
+          if(!resp.ok) throw new Error(`${resp.status} ${await errText(resp)}`);
+          const j=await resp.json(); const b=j.data?.[0]?.b64_json||j.data?.[0]?.base64, u=j.data?.[0]?.url;
+          if(!b && !u) throw new Error("no image returned");
+          out = b ? "data:image/png;base64,"+b : u;
+        }
+        const data = out.startsWith("data:") ? await shrinkDataUrl(out, 4096, .93) : out;
+        const [w,h]=await imgDims(data);
+        trail.push({p:r.p,m,ok:true,ms:Math.round(performance.now()-t0),retry:true});
+        return {data, w, h, plan, prompt, meta:{p:r.p,provider:PROVIDERS[r.p].name,model:m,ms:Math.round(performance.now()-t0),failovers:trail.length-1,trail,prompt}};
+      }catch(err){ if(signal.aborted) throw Object.assign(new Error("Stopped."),{stopped:true,trail}); trail.push({p:r.p,m,ok:false,why:err instanceof TypeError?netWhy(err):err.message,retry:true}); }
+    }
+  }
   throw Object.assign(new Error("Image creation isn't available right now. Try again in a minute."),{trail});
 }
 /* What to tell the user under the picture: its real size, and how to get more when they asked for it. */
@@ -2897,8 +2930,8 @@ $("#tidyBtn").onclick=()=>{ const bad=e=>{ const s=st(e.p,e.m), n=s.ok+s.fail; r
 /* ---- Karan Chief mode + memory. The package and memories stay on this device. ---- */
 /* KC's own tools. Every model is told what KC can do and runs a tool with one action line,
    so no model answers "I can't" for something KC itself does. */
-const SHARPEN="HOW TO WORK: Before answering, work out silently what the person actually wants (the goal), what you already know from this chat (context), what to leave alone (scope) and what a finished answer looks like (done). Then give that finished answer. Do only what was asked, completely. If one missing fact truly blocks you, ask one short question; otherwise make a sensible assumption and say it in one line. Never invent facts, figures or sources.";
-const TOOL_RULE="KEY CHAT TOOLS: You are running inside KC, which has its own tools. Never say you cannot edit photos, make images, make files, search the web, or research websites: KC can. To use a tool, write one short sentence and then, on its own line, exactly [[do: TOOL | details]]. The app runs it and shows the result. Tools:\n- photo: edit the user's most recent photo on this phone. Details say what to do with the background: 'remove', 'white' (or any colour), 'blur', or a scene such as 'beach at sunset'. It changes backgrounds only; it cannot change faces, bodies or clothes.\n- image: create a new picture. Details = a full description.\n- pdf, docx, xlsx, csv, zip: make that file. Details = what it should contain.\n- web-search: search the web for anything. Details = search query.\n- web-read: read and summarise a webpage. Details = the URL.\n- web-scrape: extract specific data from a webpage. Details = URL | what to extract.\n- instagram-search: find Instagram accounts or content. Details = username or keyword.\n- instagram-profile: analyse an Instagram profile. Details = username.\n- youtube-search: find YouTube videos. Details = search query.\n- youtube-channel: analyse a YouTube channel. Details = channel name or URL.\n- youtube-video: analyse a specific YouTube video. Details = video URL or ID.\n- compare: make a detailed comparison. Details = thing A vs thing B.\n- analyse: extract insights from a URL or text. Details = what to analyse.\nUse a tool only when the user wants that result. If the user's wish is unclear, ask one short question instead. For code, write the code in your reply; for a whole project, tell the user to open Code.";
+const SHARPEN="HOW TO WORK: Before answering, work out silently what the person actually wants (the goal), what you already know from this chat (context), what to leave alone (scope) and what a finished answer looks like (done). GO DEEP: Never give a shallow answer. When the user asks about a person, place, product, event or anything factual, ALWAYS use [[do: web-search | ...]] first to find real, accurate, detailed information — then answer with that research. When creating an image, research the subject first to get it right. When asked to compare, research both sides. The user expects the depth and quality of a premium AI — deliver it every time. Then give that finished answer. Do only what was asked, completely. If one missing fact truly blocks you, ask one short question; otherwise make a sensible assumption and say it in one line. Never invent facts, figures or sources — search for them.";
+const TOOL_RULE="KEY CHAT TOOLS: You are running inside KC, which has its own tools. Never say you cannot edit photos, make images, make files, search the web, or research websites: KC can. To use a tool, write one short sentence and then, on its own line, exactly [[do: TOOL | details]]. The app runs it and shows the result. Tools:\n- photo: edit the user's most recent photo on this phone. Details say what to do with the background: 'remove', 'white' (or any colour), 'blur', or a scene such as 'beach at sunset'. It changes backgrounds only; it cannot change faces, bodies or clothes.\n- image: create a new picture. Details = a full description.\n- pdf, docx, xlsx, csv, zip: make that file. Details = what it should contain.\n- web-search: search the web for anything. Details = search query.\n- web-read: read and summarise a webpage. Details = the URL.\n- web-scrape: extract specific data from a webpage. Details = URL | what to extract.\n- instagram-search: find Instagram accounts or content. Details = username or keyword.\n- instagram-profile: analyse an Instagram profile. Details = username.\n- youtube-search: find YouTube videos. Details = search query.\n- youtube-channel: analyse a YouTube channel. Details = channel name or URL.\n- youtube-video: analyse a specific YouTube video. Details = video URL or ID.\n- compare: make a detailed comparison. Details = thing A vs thing B.\n- analyse: extract insights from a URL or text. Details = what to analyse.\nIMPORTANT: Use web-search PROACTIVELY. When the user asks about any person, company, product, place, event, topic or comparison — search first, then answer with real data. Never give a generic answer when you could search and give a specific, researched one. For images of real people/places/things, research first to get accurate details. For code, write the code in your reply; for a whole project, tell the user to open Code.";
 const ACT_RE=/\[\[do:\s*([a-z][\w-]*)\s*\|\s*([^\]]*)\]\]/i;
 const actStrip=t=>(t||"").replace(/\n?\[\[do:\s*[a-z][\w-]*[^\]]*\]\]/gi,"").replace(/\n?\[\[do:?\s*[a-z][\w-]*[^\]]*$/i,"");
 const MEM_RULE="MEMORY: When the user states a lasting fact about themselves, their people, projects or preferences, end your reply with one line per fact in exactly this form: [[remember: the fact]]. Never use it for passing details. The app saves these lines and hides them.";
