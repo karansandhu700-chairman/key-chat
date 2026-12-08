@@ -1543,9 +1543,9 @@ async function deepAnswer(apiMsgs, opts, onToken, signal){
 }
 async function routeChat(messages, opts, onToken, signal){
   const cl=candidates(opts), privateMode=S.platinum?.profile==="private", pinAllowed=opts.pin&&configured(opts.pin.p)&&(!privateMode||PROVIDERS[opts.pin.p]?.tier==="local"), list=pinAllowed?[opts.pin,...cl.filter(e=>!(e.p===opts.pin.p&&e.m===opts.pin.m))]:cl, trail=[], t0=performance.now();
-  if(!list.length) throw Object.assign(new Error(S.platinum?.profile==="private" ? "Private profile needs an active local provider. Open Platinum Intelligence → Manage models." : opts.search ? "Search needs a free Groq key. Add one in Settings." :
+  if(!list.length) throw Object.assign(new Error(S.platinum?.profile==="private" ? "Private profile needs an active local provider. Open Platinum Intelligence → Manage models." : opts.search ? "Web search needs a free Groq API key. Get one at console.groq.com/keys (free, 30 seconds), then add it in Settings → API Keys → Groq." :
     opts.vision ? "None of your active models can read photos. Switch on OVH's Qwen2.5-VL model, or add a free Google Gemini key." :
-    (window.KeyChatLocalOnly?.enabled ? "Local-only mode is on, so only KC's own model can answer, and it isn't downloaded yet. Open Centres → AI Model Centre → KC model to download it." : "No model is free to take this right now. The no-key models are shared by everyone, so they run out.")),{trail,fix:window.KeyChatLocalOnly?.enabled?undefined:"key"});
+    (window.KeyChatLocalOnly?.enabled ? "Local-only mode is on, so only KC's own model can answer, and it isn't downloaded yet. Open Centres → AI Model Centre → KC model to download it." : "All free AI models are busy right now. Try again in a few seconds, or add a free API key in Settings → API Keys for faster, more reliable responses.")),{trail,fix:window.KeyChatLocalOnly?.enabled?undefined:"key"});
   S.pcool ||= {}; let pfail={}, tries=0; const sp=spd();
   for(let pass=0; pass<2 && !signal.aborted; pass++){
   if(pass===1){
@@ -2133,7 +2133,12 @@ async function answer(c, want){
       const webText=(webR.text||"").slice(0,12000);
       c.msgs.push({role:"assistant",content:"🔍 **"+realTool+"** — "+a.prompt+"\n\n"+webText,ts:Date.now()});
       save(); renderAll();
-    }catch(e){ c.msgs.push({role:"assistant",content:"⚠️ Web search failed: "+e.message,ts:Date.now()}); save(); renderAll(); }
+    }catch(e){
+      const msg=e.fix==="key" || /key/i.test(e.message)
+        ? "🔑 **Web search needs a free API key**\n\nTo enable web search, add a free Groq key:\n1. Go to [console.groq.com/keys](https://console.groq.com/keys)\n2. Sign up (free) and create a key\n3. In KC, tap ⚙️ Settings → API Keys → Groq → paste it\n\nIt takes 30 seconds and unlocks web search, Instagram research, YouTube analysis and more."
+        : "⚠️ Web search hit a temporary issue. Try again in a moment.";
+      c.msgs.push({role:"assistant",content:msg,ts:Date.now()}); save(); renderAll();
+    }
   }
 }
 
@@ -2416,7 +2421,7 @@ $("#attachBtn").onclick=()=>popMenu([
   {label:"Code",sub:"Plan, build and deploy a website",fn:()=>$("#agentBtn").click()}]);
 $("#file").onchange=e=>{ addFiles([...e.target.files]); e.target.value=""; };
 function setToggle(which,on){
-  if(which==="search"){ searchOn=on; if(on) setToggle("image",false); $("#searchBtn").classList.toggle("on",on); $("#searchBtn").setAttribute("aria-pressed",on); if(on&&!configured("groq")) toast("Search runs on Groq's free web-search model. Add a free Groq key in Settings."); }
+  if(which==="search"){ searchOn=on; if(on) setToggle("image",false); $("#searchBtn").classList.toggle("on",on); $("#searchBtn").setAttribute("aria-pressed",on); if(on&&!configured("groq")) toast("Web search needs a free Groq key. Get one at console.groq.com/keys, then add it in Settings → API Keys → Groq."); }
   else { imageOn=on; if(on) setToggle("search",false); $("#imageBtn").classList.toggle("on",on); $("#imageBtn").setAttribute("aria-pressed",on); input.placeholder=on?"Describe the image to create":"Message KC"; }
 }
 $("#searchBtn").onclick=()=>setToggle("search",!searchOn);
@@ -2644,7 +2649,12 @@ async function execTools(text,a=A(),signal){
       const webApi=[{role:"user",content:searchPrompt}];
       const r=await routeChat(webApi,{vision:false,search:true},()=>{},signal||new AbortController().signal);
       out.push(`[${realTool}] ${args}:\n${(r.text||"").slice(0,8000)}`);
-    }catch(e){ out.push(`[${realTool}] ${args}: error — ${e.message}`); }
+    }catch(e){
+      const msg=e.fix==="key"||/key/i.test(e.message)
+        ? `[${realTool}] Needs a free Groq API key. The user can add one in Settings → API Keys → Groq (free at console.groq.com/keys).`
+        : `[${realTool}] ${args}: temporarily unavailable, try again`;
+      out.push(msg);
+    }
   }
   save(); return {out:out.join("\n\n"), n};
 }
