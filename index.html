@@ -2001,7 +2001,29 @@ async function answer(c, want){
         + (f.swapped === "pictured" ? "\n\nThe pages are drawn as pictures so every letter shows correctly, which means the text in this PDF can't be selected or searched. Ask for a Word file if you need to edit it." : "");
       ai.meta = f.meta;
     }
-    else if(imagePrompt){ const r=await generateImage(imagePrompt, ctl.signal); ai.image=r.data; ai.prompt=imagePrompt; ai.meta=r.meta; }
+    else if(W.tool && (W.tool.startsWith("web-") || W.tool.startsWith("instagram-") || W.tool.startsWith("youtube-") || W.tool === "compare" || W.tool === "analyse")){
+      stage(W.tool === "web-search" ? "Searching the web…" : W.tool.startsWith("instagram") ? "Searching Instagram…" : W.tool.startsWith("youtube") ? "Searching YouTube…" : W.tool === "web-read" || W.tool === "web-scrape" ? "Reading webpage…" : "Working…");
+      const webQ = W.prompt || "";
+      const webTool = W.tool;
+      let searchPrompt = "";
+      if(webTool === "web-search") searchPrompt = `Search the web for: ${webQ}\n\nReturn the top 10 results with title, URL, and a 1-line summary for each. Format as a numbered list.`;
+      else if(webTool === "web-read") searchPrompt = `Read and summarise this webpage: ${webQ}\n\nExtract the main content, key facts, prices, and important details. Format clearly with headings.`;
+      else if(webTool === "web-scrape") searchPrompt = `Read this webpage and extract the specific data requested: ${webQ}\n\nReturn the extracted data in a clean, structured format (table or list).`;
+      else if(webTool === "instagram-search") searchPrompt = `Search Instagram for: ${webQ}\n\nFind the top accounts, posts, or hashtags related to this query. For each result, include: username/name, followers (if available), content type, and why they're relevant. Format as a numbered list of 10 results.`;
+      else if(webTool === "instagram-profile") searchPrompt = `Look up this Instagram profile: ${webQ}\n\nReport: username, bio, follower count, posting frequency, content style, top-performing post types, and engagement patterns. Give actionable insights.`;
+      else if(webTool === "youtube-search") searchPrompt = `Search YouTube for: ${webQ}\n\nFind the top 10 videos. For each: title, channel, views, upload date, and why it ranks. Note trending formats and topics.`;
+      else if(webTool === "youtube-channel") searchPrompt = `Analyse this YouTube channel: ${webQ}\n\nReport: channel name, subscribers, total videos, upload frequency, top video topics, average views, and content strategy insights.`;
+      else if(webTool === "youtube-video") searchPrompt = `Analyse this YouTube video: ${webQ}\n\nReport: title, channel, views, likes, comments, duration, and key takeaways. What makes it work?`;
+      else if(webTool === "compare") searchPrompt = `Compare: ${webQ}\n\nMake a detailed comparison table with categories. Include pricing, features, pros, cons, and a verdict. Base it on facts.`;
+      else if(webTool === "analyse") searchPrompt = `Analyse: ${webQ}\n\nExtract key insights, numbers, trends, strengths and weaknesses. Give a clear summary with actionable takeaways.`;
+      const webApi = toApi(c.msgs.slice(0,-1));
+      webApi.push({role:"user",content:searchPrompt});
+      const r = await routeChat(webApi, {vision:false, search:true}, txt=>{ cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ if(txt){ bEl.innerHTML=md(memStrip(txt)); bEl.classList.add("cursor"); } }); }, ctl.signal);
+      cancelAnimationFrame(raf);
+      ai.content = memCapture(r.text);
+      ai.meta = {...(r.meta||{}), tool: webTool};
+    }
+    else if(imagePrompt){ const r=await generateImage(imagePrompt, ctl.signal); ai.image=r.data; ai.prompt=imagePrompt; ai.meta=r.meta; const note=imageNote(r); if(note) ai.content=note; }
     else{
       const vision=c.msgs.some(m=>(m.att||[]).some(a=>a.kind==="img"&&a.data));
       try{ await Promise.race([libPrime(c.msgs.slice(0,-1)),new Promise(r=>setTimeout(r,2500))]); }catch(_){ libAuto=null; }
@@ -2026,7 +2048,11 @@ async function answer(c, want){
     }
   }catch(err){ cancelAnimationFrame(raf); if(err.stopped) c.msgs.pop(); else { ai.error=err.message; ai.trail=err.trail; ai.fix=err.fix; } }
   setBusy(null); c.updated=Date.now(); save(); renderAll();
-  const T={photo:"edit-image",image:"image",pdf:"pdf",docx:"docx",xlsx:"xlsx",csv:"csv",zip:"zip"};
+  const T={photo:"edit-image",image:"image",pdf:"pdf",docx:"docx",xlsx:"xlsx",csv:"csv",zip:"zip",
+    "web-search":"web-search","web-read":"web-read","web-scrape":"web-scrape",
+    "instagram-search":"instagram-search","instagram-profile":"instagram-profile",
+    "youtube-search":"youtube-search","youtube-channel":"youtube-channel","youtube-video":"youtube-video",
+    compare:"compare",analyse:"analyse","analyze":"analyse"};
   if(ai.act && T[ai.act.tool] && !W.fromAct){ const a=ai.act; delete ai.act; save(); await answer(c,{tool:T[a.tool],prompt:a.prompt,fromAct:true}); }
 }
 
@@ -2787,9 +2813,9 @@ $("#tidyBtn").onclick=()=>{ const bad=e=>{ const s=st(e.p,e.m), n=s.ok+s.fail; r
 /* KC's own tools. Every model is told what KC can do and runs a tool with one action line,
    so no model answers "I can't" for something KC itself does. */
 const SHARPEN="HOW TO WORK: Before answering, work out silently what the person actually wants (the goal), what you already know from this chat (context), what to leave alone (scope) and what a finished answer looks like (done). Then give that finished answer. Do only what was asked, completely. If one missing fact truly blocks you, ask one short question; otherwise make a sensible assumption and say it in one line. Never invent facts, figures or sources.";
-const TOOL_RULE="KEY CHAT TOOLS: You are running inside KC, which has its own tools. Never say you cannot edit photos, make images or make files: KC can. To use a tool, write one short sentence and then, on its own line, exactly [[do: TOOL | details]]. The app runs it and shows the result. Tools:\n- photo: edit the user's most recent photo on this phone. Details say what to do with the background: 'remove', 'white' (or any colour), 'blur', or a scene such as 'beach at sunset'. It changes backgrounds only; it cannot change faces, bodies or clothes.\n- image: create a new picture. Details = a full description.\n- pdf, docx, xlsx, csv, zip: make that file. Details = what it should contain.\nUse a tool only when the user wants that result. If the user's wish is unclear, ask one short question instead. For code, write the code in your reply; for a whole project, tell the user to open Code.";
-const ACT_RE=/\[\[do:\s*([a-z]+)\s*\|\s*([^\]]*)\]\]/i;
-const actStrip=t=>(t||"").replace(/\n?\[\[do:[^\]]*\]\]/gi,"").replace(/\n?\[\[do:?[^\]]*$/i,"");
+const TOOL_RULE="KEY CHAT TOOLS: You are running inside KC, which has its own tools. Never say you cannot edit photos, make images, make files, search the web, or research websites: KC can. To use a tool, write one short sentence and then, on its own line, exactly [[do: TOOL | details]]. The app runs it and shows the result. Tools:\n- photo: edit the user's most recent photo on this phone. Details say what to do with the background: 'remove', 'white' (or any colour), 'blur', or a scene such as 'beach at sunset'. It changes backgrounds only; it cannot change faces, bodies or clothes.\n- image: create a new picture. Details = a full description.\n- pdf, docx, xlsx, csv, zip: make that file. Details = what it should contain.\n- web-search: search the web for anything. Details = search query.\n- web-read: read and summarise a webpage. Details = the URL.\n- web-scrape: extract specific data from a webpage. Details = URL | what to extract.\n- instagram-search: find Instagram accounts or content. Details = username or keyword.\n- instagram-profile: analyse an Instagram profile. Details = username.\n- youtube-search: find YouTube videos. Details = search query.\n- youtube-channel: analyse a YouTube channel. Details = channel name or URL.\n- youtube-video: analyse a specific YouTube video. Details = video URL or ID.\n- compare: make a detailed comparison. Details = thing A vs thing B.\n- analyse: extract insights from a URL or text. Details = what to analyse.\nUse a tool only when the user wants that result. If the user's wish is unclear, ask one short question instead. For code, write the code in your reply; for a whole project, tell the user to open Code.";
+const ACT_RE=/\[\[do:\s*([a-z][\w-]*)\s*\|\s*([^\]]*)\]\]/i;
+const actStrip=t=>(t||"").replace(/\n?\[\[do:\s*[a-z][\w-]*[^\]]*\]\]/gi,"").replace(/\n?\[\[do:?\s*[a-z][\w-]*[^\]]*$/i,"");
 const MEM_RULE="MEMORY: When the user states a lasting fact about themselves, their people, projects or preferences, end your reply with one line per fact in exactly this form: [[remember: the fact]]. Never use it for passing details. The app saves these lines and hides them.";
 const memStrip=t=>actStrip(t).replace(/\n?\[\[remember:[^\]]*\]\]?/gi,"").replace(/\n?\[\[rem[a-z]*:?[^\]]*$/i,"");
 function memAdd(f){ f=(f||"").trim().replace(/\s+/g," ").slice(0,300); if(f.length<4) return false; S.memory=S.memory||[]; if(S.memory.some(x=>x.toLowerCase()===f.toLowerCase())) return false; S.memory.push(f); if(S.memory.length>200) S.memory.shift(); return true; }
