@@ -1826,7 +1826,7 @@ async function editPhoto(pic, instruction, signal){
 /* ============ Chats ============ */
 const curChat = () => S.chats.find(c=>c.id===S.cur);
 function newChat(){ S.cur=null; cancelEdit(); renderAll(); $("#input").focus(); closeSide(); }
-function ensureChat(first){ let c=curChat(); if(c) return c; c={id:uid(),title:(first||"New chat").slice(0,48),msgs:[],updated:Date.now()}; S.chats.unshift(c); S.cur=c.id; return c; }
+function ensureChat(first){ let c=curChat(); if(c) return c; c={id:uid(),title:(first||"New chat").slice(0,48),msgs:[],updated:Date.now()}; S.chats.unshift(c); S.cur=c.id; if(window.kcProjects) kcProjects.attach(c); return c; }
 /* On-phone text reading (tesseract.js, Apache-2.0, served from KC's own site). Used when no photo model is free. */
 let ocrWorker=null;
 async function photoText(msgs, signal){
@@ -1928,6 +1928,7 @@ async function send(override){
   if(busy){ busy.abort(); return; }
   const text=(override ?? $("#input").value).trim();
   if(!text && !pendingAtt.length) return;
+  if(/^\/research\b/i.test(text) && window.kcDeepResearch){ $("#input").value=""; autosize(); return window.kcDeepResearch(text.replace(/^\/research\s*/i,"")); }
   const c=ensureChat(text||pendingAtt[0]?.name);
   if(editIdx!=null && c.msgs[editIdx]){ const old=c.msgs[editIdx]; c.msgs.splice(editIdx); if(!pendingAtt.length && old.att) pendingAtt=old.att; }
   cancelEdit();
@@ -3062,6 +3063,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
     for(const r of refs) parts.push("REFERENCE MODULE "+r.k.split("/").pop()+":\n"+C.files[r.k].slice(0,9000)); } }
   if(libAuto){ parts.push("SKILL FROM KEY CHAT'S LIBRARY ("+libAuto.name+(libAuto.licence?", "+libAuto.licence:"")+"). Follow it where it fits this request:\n"+libAuto.text); lastSkills=lastSkills.concat(libAuto.name); }
   if(S.system.trim()) parts.push(S.system.trim());
+  if(window.kcProjects){ const pb=kcProjects.systemFor(curChat()); if(pb) parts.push(pb); }
   if((S.memory||[]).length) parts.push("WHAT YOU KNOW ABOUT THE USER (from earlier chats):\n- "+S.memory.join("\n- "));
   parts.push(SHARPEN); parts.push(MEM_RULE); parts.push(TOOL_RULE); parts.push(LANG_RULE); return parts.join("\n\n"); }
 /* KC is for everyone: answer in the language the user writes in, whatever it is. */
@@ -3374,6 +3376,8 @@ var homeGoal=false;
 <script src="live-preview.js?v=2"></script>
 <script src="kc-browser.js?v=3"></script>
 <script src="open-routes.js?v=1"></script>
+<script src="projects.js?v=4"></script>
+<script src="deep-research.js?v=1"></script>
 <script src="account.js?v=3"></script>
 <script src="setup.js?v=1"></script>
 </body>
