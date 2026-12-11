@@ -2591,6 +2591,18 @@ const AMODES={
  build:"BUILD mode: you may create and change files with write/edit/delete, test logic with run, and show the result with preview.",
  spec:"SPEC mode: first write requirements.md (user stories + acceptance criteria), design.md, and tasks.md. Stop and ask the user to approve. Only after approval, implement task by task."
 };
+/* Design standard for every site Code builds. Without it, models default to plain, dated pages.
+   Distilled from award-winning sites (Awwwards Sites of the Day, Dec 2026): bold type, generous space,
+   one strong colour idea, purposeful motion, mobile first. Kept short so small free models still follow it. */
+const DESIGN_BRIEF=`
+DESIGN STANDARD (every page you build must look like a modern, award-quality site, not a template):
+1. Type: load 1-2 Google Fonts (a characterful display font for headings + a clean text font, e.g. "Syne"/"Inter", "Fraunces"/"DM Sans", "Space Grotesk"/"Manrope"). Huge hero heading with clamp(2.6rem,9vw,6rem), tight letter-spacing, line-height 1.05.
+2. Colour: define CSS variables in :root (--bg, --ink, --muted, --accent, --surface). One confident accent; rich background (deep dark, warm off-white, or a soft gradient with blur). Text contrast at least 4.5:1.
+3. Layout: mobile first (design for 390px wide, then @media (min-width:768px)). Hero about 70-85% of the screen height with a clear promise and one main button; on a 390px phone it must not leave a big empty block (fill it with an image, gradient art or the heading itself). Sections with generous padding (clamp(64px,12vw,140px)), max-width ~1100px, CSS grid. Sticky, minimal header.
+4. Content: real, specific copy for this business (names, prices, city, benefits). Never "Lorem ipsum", never "Welcome to our website". Photos: if the user attached or named their own photos, use those. Otherwise use keyword placeholders that match the subject, https://loremflickr.com/1200/800/KEYWORD?lock=N (KEYWORD in English, e.g. jalebi, wedding, salon; N = 1,2,3 so each image differs), always with alt text, and tell the user to send their real photos to replace them. Never invent image URLs from other sites: they show as broken images.
+5. Motion: subtle and purposeful. Fade/slide sections in on scroll with IntersectionObserver, smooth hover states on buttons and cards (transform + shadow), maybe one marquee or parallax touch. Wrap all motion in @media (prefers-reduced-motion: no-preference).
+6. Details: rounded cards with soft shadows or thin borders, consistent 8px spacing scale, icons as inline SVG, a footer with contact, WhatsApp/phone buttons as real links (https://wa.me/..., tel:...).
+7. Quality check before you finish: no horizontal scroll at 390px, every button works, nothing overlaps, images load, no console errors.`;
 function agentSystem(a=A()){
   const F=a.files, rules=F["AGENTS.md"]?`\nProject rules (AGENTS.md):\n${F["AGENTS.md"].slice(0,3000)}`:"";
   return `You are Key Agent, a careful coding agent inside a phone app. No shell exists. Project files live in a virtual folder.
@@ -2600,7 +2612,7 @@ Use XML tags; one or more per reply; then wait for results:
 <write path="x">full file content</write>
 <edit path="x"><find>exact unique text</find><replace>new text</replace></edit>
 <delete path="x"/>   <run>javascript to test logic; use console.log</run>   <preview/>   <todo>short list</todo>
-Rules: read a file before editing it. Make sites static (index.html + css/js files, no build step; CDN libs allowed). Keep replies short. When done, say what you built and that the user can tap Preview or Deploy. Never invent file contents you have not read. Do not put secrets in files.
+Rules: read a file before editing it. Make sites static (index.html + css/js files, no build step; CDN libs allowed). Keep replies short. When done, say what you built and that the user can tap Preview or Deploy.${a.mode==="plan"?"":DESIGN_BRIEF} Never invent file contents you have not read. Do not put secrets in files.
 USEFUL CDN LIBS: QR codes — BEST method: <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=ENCODED_TEXT"> (use encodeURIComponent for the data). This works instantly with no JS library needed. Charts — use Chart.js via CDN. Icons — use Font Awesome or Lucide via CDN. Maps — use Leaflet via CDN.
 
 WEB ACTIONS: You can also use [[do: TOOL | details]] to search the web and gather real data:
