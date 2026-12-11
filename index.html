@@ -1054,6 +1054,13 @@ html[data-light] #kcCreateHub .kc-create-shell {
     <div class="spage" data-page="providers">
     <div class="hint">Keys stay in this app on this device and are sent only to their own provider (or through your own relay, if you set one up).</div>
     <label class="search" style="margin:8px 0"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="provQ" placeholder="Find a provider (e.g. Ollama, OpenCode)" autocomplete="off"></label>
+    <div class="addprov"><button class="btn" type="button" id="addProvBtn">+ Add any provider or router</button>
+      <div id="addProvForm" hidden><p class="hint" style="margin:8px 0">Any OpenAI-compatible API works: a router, a company API or your own server. Pick one or type the address.</p>
+        <div class="chips" id="addProvPresets"></div>
+        <div class="kin"><input id="addProvName" placeholder="Name (e.g. My OpenRouter)" autocomplete="off"></div>
+        <div class="kin"><input id="addProvBase" placeholder="https://api.example.com/v1" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"></div>
+        <p id="addProvErr" style="color:var(--danger);margin:4px 0"></p>
+        <div class="kin"><button class="btn" type="button" id="addProvGo">Add provider</button><button class="btn ghost" type="button" id="addProvX">Cancel</button></div></div></div>
     <div id="provList"></div>
     <div class="sec">Personal relay (optional)</div>
     <div class="hint">Some providers (Ollama Cloud, OpenCode Zen, NVIDIA, Kilo, Z.ai, GitHub Models, SambaNova…) block apps that run in a browser. A free Cloudflare Worker you own can pass their requests through. The file <b>relay-worker.js</b> and setup steps are in the app folder.</div>
@@ -1289,7 +1296,7 @@ const PROVIDERS = Object.fromEntries([
   P("lmstudio","LM Studio","http://localhost:1234/v1","local","https://lmstudio.ai","Turn on the local server and CORS in LM Studio. Same https rule as Ollama for iPhone.",{custom:true}),
   P("custom","Custom endpoint","","local","","Any OpenAI-style /v1 server (llama.cpp, vLLM, LiteLLM…). Must allow browser access (CORS).",{custom:true}),
 ]);
-const GROUPS = [["nokey","No key needed"],["free","Free keys"],["relay","Needs your relay (Ollama, OpenCode…)"],["paid","Paid or trial credits"],["local","Your own computer or server"]];
+const GROUPS = [["mine","Your own providers and routers"],["nokey","No key needed"],["free","Free keys"],["relay","Needs your relay (Ollama, OpenCode…)"],["paid","Paid or trial credits"],["local","Your own computer or server"]];
 const SEARCH_MODEL = {p:"groq", m:"groq/compound"};
 /* Image models, best first. Each runs only if its provider is set up; OVH needs no key, so free users always get one. */
 const IMAGE_ROUTES = [
@@ -1321,7 +1328,8 @@ async function flush(){
   const hasSecrets=window.KCVault?.hasApp({keys:snapshot.keys,relayToken:snapshot.relay?.token,ghToken:snapshot.agent?.gh?.token});
   if(hasSecrets){
     const migrated=await window.KCVault.migrateApp({keys:snapshot.keys,relayToken:snapshot.relay?.token||"",ghToken:snapshot.agent?.gh?.token||""});
-    if(!migrated){toast("Credential vault is locked. Existing saved credentials were preserved.");return;}
+    /* A locked vault must never stop chats and settings from saving: keys stay out of storage (blanked below), everything else is saved. */
+    if(!migrated){ if(!window.__kcVaultWarned){ window.__kcVaultWarned=true; toast("Your API keys aren't saved because the key vault is locked. Everything else is saved."); } }
     for(const entry of Object.values(snapshot.keys||{}))if(entry&&typeof entry==="object")entry.key="";
     if(snapshot.relay)snapshot.relay.token="";
     if(snapshot.agent?.gh)snapshot.agent.gh.token="";
@@ -1411,6 +1419,21 @@ const esc = s => String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 let toastT; function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove("show"),2800); }
 const fmtMs = ms => ms<1000 ? ms+" ms" : (ms/1000).toFixed(1)+" s";
+/* Open routes: anyone can add any OpenAI-compatible API or router (OpenRouter, Together, DeepSeek,
+   LiteLLM, their own server...). Stored in S.mine as {id,name,base}; each becomes a normal custom
+   provider, so testing, model lists, failover and the model menu all work as for built-in ones. */
+const ROUTE_PRESETS=[["OpenRouter","https://openrouter.ai/api/v1"],["Together AI","https://api.together.xyz/v1"],["DeepSeek","https://api.deepseek.com/v1"],["Fireworks","https://api.fireworks.ai/inference/v1"],["Groq","https://api.groq.com/openai/v1"],["Mistral","https://api.mistral.ai/v1"],["xAI","https://api.x.ai/v1"],["Requesty","https://router.requesty.ai/v1"]];
+function kcMineDef(m){ return {id:m.id,name:m.name,base:m.base,tier:"mine",signup:"",note:"Added by you. Works with any OpenAI-compatible API or router. Paste the key, then Save & test.",defaults:[],custom:true}; }
+function kcRestoreMine(){ if(!Array.isArray(S.mine)) S.mine=[]; for(const m of S.mine) if(m&&m.id&&m.base) PROVIDERS[m.id]=kcMineDef(m); }
+function kcAddMine(name,base){
+  name=String(name||"").trim().slice(0,40); base=String(base||"").trim().replace(/\/+$/,"");
+  if(!/^https?:\/\/[^\s/]+/i.test(base)) return "Enter the API address, starting with https://";
+  if(!name){ try{ name=new URL(base).hostname.replace(/^(www|api)\./,""); }catch(_){ name="My provider"; } }
+  if(!Array.isArray(S.mine)) S.mine=[];
+  if(S.mine.some(m=>m.base===base)) return "You already added that address.";
+  const m={id:"my_"+uid(),name,base}; S.mine.push(m); PROVIDERS[m.id]=kcMineDef(m);
+  S.keys[m.id]=Object.assign(S.keys[m.id]||{},{base}); save(); return m.id;
+}
 function configured(p){
   const d=PROVIDERS[p]; if(!d) return false;
   if(d.phone) return !!window.kcPhone?.ready;
@@ -2312,7 +2335,7 @@ function provHtml(p){
   return `<details class="prov" data-p="${p}"><summary><b>${esc(d.name)}</b>${badge(p)}</summary><div class="pbody">
     <p>${esc(d.note)}${d.signup?` <a href="${d.signup}" target="_blank" rel="noopener">${d.tier==="local"?"Download ↗":d.keyless?"Website ↗":"Get a key ↗"}</a>`:""}</p>
     ${k.err?`<p style="color:var(--danger)">${esc(k.err)}</p>`:""}${mixed}
-    ${d.custom?`<div class="kin"><input data-base placeholder="${esc(d.base||"https://your-server/v1")}" value="${esc(k.base||d.base||"")}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`:""}
+    ${d.custom?`<div class="kin"><input data-base placeholder="${esc(d.base||"https://your-server/v1")}" value="${esc(k.base||d.base||"")}" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="kin"><input data-models placeholder="Model names, comma separated (optional)" value="${esc((k.picked||[]).join(", "))}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`:""}
     <div class="kin"><input data-key type="password" placeholder="${d.keyless?"Optional key":d.custom?"Key (optional)":"Paste API key"}" value="${esc(k.key||"")}" autocomplete="off" autocapitalize="off" spellcheck="false">
       <button class="btn" data-test>${d.keyless&&!k.key?"Test":"Save &amp; test"}</button>${(S.keys[p])?`<button class="btn ghost" data-remove>Remove</button>`:""}</div></div></details>`;
 }
@@ -2346,6 +2369,7 @@ async function testProvider(p, card){
     if(d.freeFilter && !S.keys[p]?.key) ids=ids.filter(i=>d.freeFilter.test(i));
     else if(d.freeFilter && p==="openrouter") ids=ids.filter(i=>d.freeFilter.test(i));
     const known=new Set(ids); let picked=d.defaults.filter(m=>known.has(m)||!ids.length);
+    const want=(card.querySelector("[data-models]")?.value||"").split(",").map(x=>x.trim()).filter(Boolean).slice(0,12); if(want.length) picked=want;
     if(!picked.length) picked=ids.filter(i=>!/embed|whisper|tts|guard|image|audio|rerank|moderation|diffusion|bge|flux/i.test(i)).slice(0,3);
     // Some model lists are public, so prove the key (and chat access) with a 1-token request.
     if(picked.length && (key || d.keyless)){
@@ -2506,7 +2530,7 @@ $("#chain").onclick=e=>{ const t=e.target.closest("[data-tog],[data-up],[data-dn
   save(); renderRouting(); };
 $("#provList").onclick=e=>{ const card=e.target.closest(".prov"); if(!card) return; const p=card.dataset.p;
   if(e.target.closest("[data-test]")){ e.preventDefault(); testProvider(p,card); }
-  if(e.target.closest("[data-remove]")){ e.preventDefault(); delete S.keys[p]; if(PROVIDERS[p].tier!=="nokey") S.chain=S.chain.filter(x=>x.p!==p); save(); renderSettings(); } };
+  if(e.target.closest("[data-remove]")){ e.preventDefault(); delete S.keys[p]; if(PROVIDERS[p]?.tier==="mine"){ S.mine=(S.mine||[]).filter(m=>m.id!==p); S.chain=S.chain.filter(x=>x.p!==p); delete PROVIDERS[p]; save(); renderSettings(); return; } if(PROVIDERS[p].tier!=="nokey") S.chain=S.chain.filter(x=>x.p!==p); save(); renderSettings(); } };
 $("#copyExport").onclick=async()=>{ const data=JSON.stringify({chats:S.chats,chain:S.chain,system:S.system,mode:S.mode});
   try{ await navigator.clipboard.writeText(data); toast("Backup copied (keys not included). Paste it into Notes to keep it."); }catch{ toast("Couldn't copy on this device"); } };
 $("#importBtn").onclick=()=>{ const box=$("#importBox"); if(box.classList.contains("hidden")){ box.classList.remove("hidden"); box.focus(); return; }
@@ -2573,7 +2597,7 @@ document.addEventListener("visibilitychange",()=>{ if(document.hidden){ flush();
 $("#dismissInstall").onclick=()=>{ S.noInstall=true; save(); $("#installBanner").classList.add("hidden"); };
 
 (async()=>{
-  await load();
+  await load(); kcRestoreMine();
   if(/iPhone|iPad|iPod/.test(navigator.userAgent) && !standalone && !S.noInstall) $("#installBanner").classList.remove("hidden");
   /* Browsers treat localhost as a secure context, so registering there too makes
      the offline path testable instead of only existing in production. */
@@ -3347,7 +3371,9 @@ var homeGoal=false;
 <script src="two-sections.js?v=4"></script>
 <script src="phone-build.js?v=1"></script>
 <script src="agents.js?v=2"></script>
-<script src="live-preview.js?v=1"></script>
+<script src="live-preview.js?v=2"></script>
+<script src="kc-browser.js?v=3"></script>
+<script src="open-routes.js?v=1"></script>
 <script src="account.js?v=3"></script>
 <script src="setup.js?v=1"></script>
 </body>

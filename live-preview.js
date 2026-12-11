@@ -32,12 +32,12 @@ function dock(){
   if(!el){
     el=document.createElement("div"); el.id="aLive";
     el.innerHTML=`<div class="lh"><span class="dot" aria-hidden="true"></span><b>${tr("Live preview")}</b>`+
-      `<button type="button" data-l="min">${tr("Hide")}</button><button type="button" data-l="full">${tr("Full screen")}</button></div>`+
+      `<button type="button" data-l="min">${tr("Hide")}</button><button type="button" data-l="full">${tr("Open browser")}</button></div>`+
       `<iframe title="${tr("Live preview")}" sandbox="allow-scripts allow-forms allow-popups allow-modals"></iframe>`;
     pane.insertBefore(el,pane.querySelector(".acomp"));
     el.addEventListener("click",e=>{
       const b=e.target.closest("[data-l]"); if(!b) return;
-      if(b.dataset.l==="full"){ if(typeof openPreview==="function") openPreview(); return; }
+      if(b.dataset.l==="full"){ if(window.kcBrowser&&window.kcBrowser.open()) return; if(typeof openPreview==="function") openPreview(); return; }
       el.classList.toggle("min"); b.textContent=tr(el.classList.contains("min")?"Show":"Hide");
     });
   }
@@ -47,6 +47,7 @@ function dock(){
     el.querySelector("iframe").srcdoc=page;
     if(lastPage!=null&&id===lastChat){ el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
     lastPage=page; lastChat=id;
+    if(window.kcBrowser) window.kcBrowser.refresh();
     const log=document.getElementById("aLog"); if(log) log.scrollTop=log.scrollHeight;
   }
 }
