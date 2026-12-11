@@ -2585,7 +2585,7 @@ $("#dismissInstall").onclick=()=>{ S.noInstall=true; save(); $("#installBanner")
 </script>
 <script>
 /* ===== Agent mode: project files, tools, preview, GitHub deploy ===== */
-const A=()=>{ if(!S.agent) S.agent={files:{},msgs:[],mode:"plan",gh:{token:"",repo:"",branch:"main"},sel:""}; return S.agent; };
+const A=()=>{ if(!S.agent) S.agent={files:{},msgs:[],mode:"build",gh:{token:"",repo:"",branch:"main"},sel:""}; return S.agent; };
 const AMODES={
  plan:"PLAN mode: read-only. Explore with ls/read/search, then explain what you would build. Do NOT use write/edit/delete.",
  build:"BUILD mode: you may create and change files with write/edit/delete, test logic with run, and show the result with preview.",
@@ -3108,7 +3108,7 @@ const LANG_RULE="LANGUAGE: Reply in the same language the user wrote their lates
   function busy(a){ a=a||A(); if(BUSY[a.id]){ toast("This Code chat is still working. Tap Stop first."); return true; } return false; }
   function carry(from,to){ to.gh=from.gh; to.use=from.use; to.budget=from.budget; }
   function park(){ const cur=A(); meta(cur); if(has(cur)) LIST().unshift(cur); return cur; }
-  function newChat(mode){ const cur=park(); const n={files:{},msgs:[],mode:mode||cur.mode||"plan",gh:{},sel:"",id:uid(),created:Date.now(),title:""}; carry(cur,n); S.agent=n; save(); return true; }
+  function newChat(mode){ const cur=park(); const n={files:{},msgs:[],mode:mode||"build",gh:{},sel:"",id:uid(),created:Date.now(),title:""}; carry(cur,n); S.agent=n; save(); return true; }
   function switchTo(id){ if(A().id===id) return true; const i=LIST().findIndex(x=>x.id===id); if(i<0) return false;
     const nx=LIST().splice(i,1)[0], cur=park(); carry(cur,nx); nx.archived=false; S.agent=nx; save(); return true; }
   function status(a){ const t=(a.tasks||[]).slice(-1)[0]; return t&&t.status; }
@@ -3335,7 +3335,8 @@ var homeGoal=false;
 <script src="two-sections.js?v=4"></script>
 <script src="phone-build.js?v=1"></script>
 <script src="agents.js?v=2"></script>
-<script src="account.js?v=2"></script>
+<script src="live-preview.js?v=1"></script>
+<script src="account.js?v=3"></script>
 <script src="setup.js?v=1"></script>
 </body>
 </html>
