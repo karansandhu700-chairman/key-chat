@@ -27,7 +27,7 @@ const TIERS=[
   not:["Studio coding","Earn desk","Cross-device sync"]},
  {id:"pro", name:"Pro", price:{usd:5,inr:299,eur:5,gbp:4,aed:19}, kind:"month", tag:"Monthly",
   line:"Everything KC can do, for less than a coffee a month.",
-  has:["Everything in Free","KC Cloud AI: web search, Groq, Gemini, Mistral — no keys needed","500 AI requests/day through KC servers","Studio: plan, build and spec","Pursue goal mode, 3 tasks at once","Earn desk: offers, leads, invoices","Unlimited plugins and MCP","Every new feature while you are subscribed"],
+  has:["Everything in Free","KC Cloud AI: web search, Groq, Gemini, Mistral — no keys needed","500 AI requests/day through KC servers","Studio: plan, build and spec","Pursue goal mode, 3 tasks at once","Earn desk: offers, leads, invoices","Deep research with cited reports","Every new feature while you are subscribed"],
   not:[]},
  {id:"proyear", name:"Pro yearly", price:{usd:49,inr:2999,eur:49,gbp:39,aed:179}, kind:"year", tag:"2 months free",
   line:"The same Pro, paid once a year.",
@@ -194,7 +194,7 @@ const ROWS=[
  ["Studio: plan, build and spec",false,true],
  ["Pursue goal mode, 3 tasks at once",false,true],
  ["Earn desk: offers, leads, invoices",false,true],
- ["Unlimited plugins and MCP",false,true],
+ ["Deep research with cited reports","With a free key",true],
  ["Cross-device sync",false,true],
  ["Every new feature first",false,true]
 ];
@@ -213,7 +213,7 @@ function render(){
       <button data-pick="pro" class="${PICK==="pro"?"on":""}">${tr("Monthly")}</button>
       <button data-pick="proyear" class="${PICK==="proyear"?"on":""}">${tr("Yearly")} <i>${tr("2 months free")}</i></button></div>`;
   h+=`<div class="pw-table"><div class="pw-row pw-head"><span>${tr("Features")}</span><span>${tr("Free")}</span><span class="pro">Pro</span></div>
-      ${ROWS.map(r=>`<div class="pw-row"><span>${tr(r[0])}</span><span class="c">${r[1]?TICK:"–"}</span><span class="c pro">${r[2]?TICK:"–"}</span></div>`).join("")}</div>`;
+      ${ROWS.map(r=>`<div class="pw-row"><span>${tr(r[0])}</span><span class="c">${r[1]===true?TICK:r[1]?`<small style="font-size:11px;line-height:1.2">${tr(r[1])}</small>`:"–"}</span><span class="c pro">${r[2]===true?TICK:r[2]?`<small style="font-size:11px;line-height:1.2">${tr(r[2])}</small>`:"–"}</span></div>`).join("")}</div>`;
   h+=`<div class="pw-ai"><b>${tr("Who pays for the AI?")}</b>
       <div class="pw-ai-row"><span class="dot g"></span><div><b>${tr("Free models")}</b>${tr("Work with no key and no payment. They have daily limits set by the provider.")}</div></div>
       <div class="pw-ai-row"><span class="dot g"></span><div><b>${tr("KC Cloud AI (Pro)")}</b>${tr("Pro includes Groq, Gemini and Mistral through KC — no API keys needed. 500 requests/day, web search included.")}</div></div>
