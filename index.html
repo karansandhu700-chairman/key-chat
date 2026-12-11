@@ -1928,6 +1928,7 @@ async function send(override){
   if(busy){ busy.abort(); return; }
   const text=(override ?? $("#input").value).trim();
   if(!text && !pendingAtt.length) return;
+  if(/^\/study\b/i.test(text) && window.kcStudy){ $("#input").value=""; autosize(); window.kcStudy.handle(text); return; }
   if(/^\/research\b/i.test(text) && window.kcDeepResearch){ $("#input").value=""; autosize(); return window.kcDeepResearch(text.replace(/^\/research\s*/i,"")); }
   const c=ensureChat(text||pendingAtt[0]?.name);
   if(editIdx!=null && c.msgs[editIdx]){ const old=c.msgs[editIdx]; c.msgs.splice(editIdx); if(!pendingAtt.length && old.att) pendingAtt=old.att; }
@@ -3064,6 +3065,7 @@ function chiefSystem(msgs){ const parts=[], off=curChat()?.plugOff||[];
   if(libAuto){ parts.push("SKILL FROM KEY CHAT'S LIBRARY ("+libAuto.name+(libAuto.licence?", "+libAuto.licence:"")+"). Follow it where it fits this request:\n"+libAuto.text); lastSkills=lastSkills.concat(libAuto.name); }
   if(S.system.trim()) parts.push(S.system.trim());
   if(window.kcProjects){ const pb=kcProjects.systemFor(curChat()); if(pb) parts.push(pb); }
+  if(window.kcExtraRules) for(const f of kcExtraRules){ try{ const r=f(curChat()); if(r) parts.push(r); }catch(_){} }
   if((S.memory||[]).length) parts.push("WHAT YOU KNOW ABOUT THE USER (from earlier chats):\n- "+S.memory.join("\n- "));
   parts.push(SHARPEN); parts.push(MEM_RULE); parts.push(TOOL_RULE); parts.push(LANG_RULE); return parts.join("\n\n"); }
 /* KC is for everyone: answer in the language the user writes in, whatever it is. */
@@ -3369,7 +3371,7 @@ var homeGoal=false;
 <script src="centres.js?v=5"></script>
 <script src="earn.js?v=1"></script>
 <script src="resume.js?v=1"></script>
-<script src="plans.js?v=7"></script>
+<script src="plans.js?v=10"></script>
 <script src="two-sections.js?v=4"></script>
 <script src="phone-build.js?v=1"></script>
 <script src="agents.js?v=2"></script>
@@ -3378,6 +3380,9 @@ var homeGoal=false;
 <script src="open-routes.js?v=1"></script>
 <script src="projects.js?v=4"></script>
 <script src="deep-research.js?v=1"></script>
+<script src="charts.js?v=3"></script>
+<script src="study.js?v=1"></script>
+<script src="tasks.js?v=2"></script>
 <script src="account.js?v=3"></script>
 <script src="setup.js?v=1"></script>
 </body>
