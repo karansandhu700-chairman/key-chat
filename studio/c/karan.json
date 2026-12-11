@@ -1,0 +1,23 @@
+{
+  "name": "Karan · KC",
+  "short": "KC",
+  "tagline": "AI chat assistants for studios and small businesses",
+  "color": "#2f5bd3",
+  "city": "Punjab, India",
+  "area": "Everything is done online, so I work with businesses anywhere in India.",
+  "hours": "I reply on WhatsApp, usually the same day",
+  "whatsapp": "919646964613",
+  "packages": [
+    {"name": "Chat assistant for your business", "price": "₹3,499 one-time", "includes": ["A chat page like this one, with your packages, prices and FAQs", "Answers customers in Hindi and English, day or night", "Collects name, phone, date and city, and sends them to your WhatsApp", "One link for your Instagram bio and WhatsApp", "Ready in 2 days"]},
+    {"name": "One-page business website", "price": "from ₹5,999", "includes": ["Mobile-first page for your business", "Your services, prices, photos and contact buttons", "The chat assistant built in"]}
+  ],
+  "booking": "Send your details on WhatsApp. I confirm what you need and share payment details there before any work starts.",
+  "delivery": "The chat assistant is ready in 2 days after you send your packages and prices.",
+  "events": ["Chat assistant", "Website", "Both", "Just a question"],
+  "faqs": [
+    {"q": "Is there a monthly fee?", "k": ["monthly", "subscription", "every month", "mahina", "har mahine"], "a": "No monthly fee. ₹3,499 is one-time."},
+    {"q": "Can I see a demo?", "k": ["demo", "example", "sample"], "a": "Yes. You're using one right now. There's also a sample photo-studio version: https://karansandhu700-chairman.github.io/key-chat/studio/?s=demo-wedding"},
+    {"q": "Do customers need to sign up?", "k": ["sign up", "signup", "login", "account", "app download"], "a": "No. Customers tap your link and start chatting. No app, no account."}
+  ],
+  "about": "Karan builds chat assistants and simple websites for photo studios and small businesses. This page is his own assistant."
+}
