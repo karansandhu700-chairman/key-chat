@@ -27,16 +27,24 @@ Get a free key at AI Studio, add Gemini in Settings → AI providers, press Test
 Test with a bare `fetch`, not an SDK: the one documented Gemini CORS failure was
 caused by the OpenAI SDK's `x-stainless-*` headers tripping preflight.
 
-## 2. Image editing has no free option
+## 2. Image editing: wired in, not yet tested live
 
-Verified, not assumed. Pollinations — the only keyless provider — is
-text-to-image only: one model, 768×768, watermarked, one image per 45 seconds
-per IP before it returns 402. There is no image input parameter.
+Updated 11 December 2026. Image editing is no longer refused. `index.html`
+handles `edit-image` in three ways:
 
-`answer()` returns an honest refusal for `edit-image` rather than letting a chat
-model write a Photoshop tutorial. Leave it that way until a provider is wired in.
+- **Background changes** (remove, blur, replace) run on the phone with
+  MediaPipe selfie segmentation (`photo-edit.js`). No key needed.
+- **Other edits** go to Gemini (`generateContent` with
+  `responseModalities: ["TEXT","IMAGE"]`) with the user's Google key, or to
+  OpenAI `/images/edits` with the user's OpenAI key.
+- **No key** → other edits cannot run. Pollinations, the only keyless
+  provider, is text-to-image only, with no image input.
 
-Ranked candidates, from `docs/research/capability-map-2026-11-25.md`:
+This matches the README. None of it has met a live provider yet: test #1 above
+still decides whether the Gemini route works from a phone browser.
+
+Ranked candidates from the original research, kept for reference
+(`docs/research/capability-map-2026-11-25.md`):
 
 1. **Gemini** — free tier, documented browser support, JSON only, no polling
 2. **DeepInfra** `/v1/openai/images/edits` — OpenAI-shaped, so nearly no new code
@@ -99,7 +107,8 @@ Nothing here has met a live provider or WebKit. These take two minutes:
 | `make an excel of my pricing` | an .xlsx with numbers you can sum |
 | `summarise this pdf` + attach one | a summary, **not** a new PDF |
 | screenshot + `fix this error` | real help, **not** a refusal |
-| photo + `change background` | honest "can't edit images yet" |
+| photo + `change background to white` | the same photo on a white background, done on the phone, no key |
+| photo + `remove the man on the left` (Gemini key added) | the edited photo; with no key, a clear "needs a Google or OpenAI key" |
 | `pdf bana do` | a PDF, from Hinglish |
 | `/pdf` with nothing after it | a PDF of the conversation so far |
 
