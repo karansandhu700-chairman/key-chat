@@ -23,8 +23,10 @@ let A=load();
 
 async function call(action,data){
   /* A plain-text body keeps this a "simple" request, which Apps Script answers without a CORS preflight. */
-  const r=await fetch(CFG.url,{method:"POST",body:JSON.stringify(Object.assign({action:action},data||{}))});
-  const j=await r.json();
+  let r,j;
+  try{ r=await fetch(CFG.url,{method:"POST",body:JSON.stringify(Object.assign({action:action},data||{}))}); }
+  catch(e){ throw new Error(tr("Can't reach KC right now. Check your internet connection and try again.")); }
+  try{ j=await r.json(); }catch(e){ throw new Error(tr("KC's server didn't answer properly. Please try again in a minute.")); }
   if(!j.ok){ if(/sign in again/i.test(j.error||"")){ save(null); A=null; gate(); } throw new Error(j.error||"Something went wrong"); }
   return j;
 }
