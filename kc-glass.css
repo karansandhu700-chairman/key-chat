@@ -1,0 +1,114 @@
+/* KC Glass — KC's own visual language (Dec 2026).
+   A slow, living light (indigo, teal, saffron) moves behind translucent "glass" controls.
+   This file only changes how KC looks; remove its <link> to go back to the previous design. */
+@font-face{font-family:"Bricolage Grotesque";src:url("fonts/bricolage-grotesque-latin-600-normal.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Bricolage Grotesque";src:url("fonts/bricolage-grotesque-latin-700-normal.woff2") format("woff2");font-weight:700;font-display:swap}
+:root{
+  --kc-mist:#eef1f6; --kc-ink:#151823; --kc-muted:#5e6472;
+  --kc-indigo:#3d4fd6; --kc-teal:#22a699; --kc-saffron:#f2a93b;
+  --kc-glass:rgba(255,255,255,.58); --kc-glass-strong:rgba(255,255,255,.78);
+  --kc-edge:rgba(255,255,255,.85); --kc-edge-soft:rgba(21,24,35,.08);
+  --kc-shadow:0 8px 30px rgba(36,44,92,.12),0 1px 2px rgba(36,44,92,.08);
+  --kc-blur:saturate(170%) blur(18px);
+  --kc-display:"Bricolage Grotesque","KC Display",ui-sans-serif,system-ui,sans-serif;
+  --bg:var(--kc-mist); --bg2:rgba(255,255,255,.5); --text:var(--kc-ink); --muted:var(--kc-muted); --accent:var(--kc-indigo);
+}
+/* KC has no full dark mode yet, so KC Glass stays light everywhere for a consistent look. */
+:root[data-theme="dark"]{
+  --kc-mist:#0d1018; --kc-ink:#eef0f7; --kc-muted:#9aa1b2;
+  --kc-glass:rgba(255,255,255,.07); --kc-glass-strong:rgba(28,32,46,.82);
+  --kc-edge:rgba(255,255,255,.14); --kc-edge-soft:rgba(255,255,255,.08);
+  --kc-shadow:0 10px 34px rgba(0,0,0,.45);
+}
+
+/* ---------- the living light behind everything ---------- */
+html{background:var(--kc-mist)!important}
+html body,html body.kc-home{background:transparent!important}
+body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(34% 30% at 16% 20%,color-mix(in srgb,var(--kc-indigo) 55%,transparent),transparent 72%),
+    radial-gradient(32% 28% at 86% 34%,color-mix(in srgb,var(--kc-teal) 50%,transparent),transparent 72%),
+    radial-gradient(38% 32% at 56% 92%,color-mix(in srgb,var(--kc-saffron) 52%,transparent),transparent 72%),
+    radial-gradient(26% 22% at 30% 70%,color-mix(in srgb,#c2417a 26%,transparent),transparent 72%);
+  filter:blur(36px)}
+@media (prefers-reduced-motion:no-preference){ body::before{animation:kcDrift 38s ease-in-out infinite alternate} }
+@keyframes kcDrift{0%{transform:translate3d(0,0,0) rotate(0)}50%{transform:translate3d(3%,-2%,0) rotate(8deg)}100%{transform:translate3d(-3%,2%,0) rotate(-6deg)}}
+html:is([data-bg],:not([data-bg])) body #app,html:is([data-bg],:not([data-bg])) body #app .main,html:is([data-bg],:not([data-bg])) body .main,html body #thread,html body .thread,html body .empty{background:transparent!important}
+
+/* ---------- glass surfaces ---------- */
+html:is([data-bg],:not([data-bg])) body .main > header{background:linear-gradient(to bottom,color-mix(in srgb,var(--kc-mist) 62%,transparent),color-mix(in srgb,var(--kc-mist) 18%,transparent))!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);border-bottom:1px solid var(--kc-edge-soft)!important;box-shadow:0 1px 0 var(--kc-edge) inset}
+html:is([data-bg],:not([data-bg])) body .main > header .premium-logo{display:none!important}
+/* Karan's gold KC monogram, transparent, sitting directly on the glass */
+.kc-orb{width:40px;height:40px;flex:none;display:grid;place-items:center;filter:drop-shadow(0 3px 6px rgba(120,80,10,.28))}
+.kc-orb img{width:100%;height:100%;display:block;pointer-events:none}
+.seg2{background:var(--kc-glass)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);border:1px solid var(--kc-edge)!important;box-shadow:var(--kc-shadow)!important}
+.seg2 button.on{background:var(--kc-glass-strong)!important;box-shadow:0 1px 0 var(--kc-edge) inset,0 2px 8px rgba(36,44,92,.12)!important}
+html:is([data-bg],:not([data-bg])) body .main > header .gbtn{width:40px!important;height:40px!important;border-radius:50%!important;background:var(--kc-glass)!important;border:1px solid var(--kc-edge)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);box-shadow:0 2px 10px rgba(36,44,92,.10)!important;display:grid!important;place-items:center}
+html:is([data-bg],:not([data-bg])) body.kc-home .main > header .kc-orb{visibility:hidden}
+html:is([data-bg],:not([data-bg])) body .main > header{border-bottom-color:transparent!important;box-shadow:none!important}
+/* in a conversation the light stays calmer so answers are easy to read */
+body:not(.kc-home)::before{opacity:.55}
+
+/* ---------- home ---------- */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100%;padding:24px 20px!important;gap:0!important}
+.empty .kc-home-orb{width:108px;height:108px;margin-bottom:14px}
+@media (prefers-reduced-motion:no-preference){ .empty .kc-home-orb{animation:kcBreathe 5.5s ease-in-out infinite} }
+@keyframes kcBreathe{0%,100%{transform:scale(1);filter:saturate(1)}50%{transform:scale(1.05);filter:saturate(1.25)}}
+.empty .hello h1{font:700 clamp(30px,8.6vw,44px)/1.04 var(--kc-display)!important;letter-spacing:-.035em!important;text-align:center;margin:0 0 6px!important;color:var(--kc-ink)}
+.empty .kc-sub{color:var(--kc-muted);font-size:16px;margin:0 0 26px;text-align:center}
+.empty .kc-anylang,.empty .status-note,.empty .kc-agent-entry{display:none!important}
+.empty .kc-langbar{order:5;margin-top:22px!important}
+.empty .kc-langbtn{background:var(--kc-glass)!important;border:1px solid var(--kc-edge)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);font-size:14px!important;padding:6px 12px!important}
+.empty .sugg{display:grid!important;grid-template-columns:1fr 1fr;gap:10px!important;width:100%;max-width:420px}
+.empty .sugg button{display:flex!important;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;min-height:92px;padding:14px!important;border-radius:22px!important;
+  background:var(--kc-glass)!important;border:1px solid var(--kc-edge)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);box-shadow:var(--kc-shadow);
+  font:600 15px/1.25 inherit!important;color:var(--kc-ink)!important;transition:transform .18s ease,box-shadow .18s ease}
+.empty .sugg button:active{transform:scale(.97)}
+.empty .sugg button svg{width:26px!important;height:26px!important;padding:6px;border-radius:10px;box-sizing:content-box;background:color-mix(in srgb,var(--kc-tint,var(--kc-indigo)) 16%,transparent);color:var(--kc-tint,var(--kc-indigo))!important;stroke:currentColor}
+.empty .sugg button small{display:block;font-weight:400;font-size:12.5px;color:var(--kc-muted);margin-top:2px}
+
+/* ---------- conversation ---------- */
+.msg.user .b{background:var(--kc-glass-strong)!important;border:1px solid var(--kc-edge)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);box-shadow:0 2px 10px rgba(36,44,92,.08);border-radius:22px 22px 6px 22px!important}
+.msg.ai .meta{display:none!important}
+.msg.ai.kc-showmeta .meta{display:flex!important}
+.msg .acts button{border-radius:10px!important}
+.msg .acts button[data-kcinfo][aria-pressed="true"]{background:var(--kc-glass-strong)!important}
+
+/* ---------- message box: floating glass capsule ---------- */
+html:is([data-bg],:not([data-bg])) body .composer{background:transparent!important}
+html:is([data-bg],:not([data-bg])) body .composer .box{background:var(--kc-glass)!important;border:1px solid var(--kc-edge)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);
+  box-shadow:var(--kc-shadow),0 1px 0 var(--kc-edge) inset!important;border-radius:28px!important;transition:box-shadow .25s ease}
+html:is([data-bg],:not([data-bg])) body .composer .box:focus-within{box-shadow:var(--kc-shadow),0 0 0 3px color-mix(in srgb,var(--kc-indigo) 22%,transparent)!important}
+.composer .round{background:transparent!important}
+#voiceBtn,#sendBtn:not([disabled]){position:relative;overflow:hidden;border:0!important;color:#fff!important;
+  background:conic-gradient(from var(--kc-a,210deg),var(--kc-indigo),var(--kc-teal),var(--kc-saffron),var(--kc-indigo))!important;
+  box-shadow:0 0 0 1px rgba(255,255,255,.55) inset,0 6px 18px color-mix(in srgb,var(--kc-indigo) 40%,transparent)!important}
+#voiceBtn::before,#sendBtn:not([disabled])::before{content:"";position:absolute;inset:2px;border-radius:inherit;background:radial-gradient(120% 90% at 30% 15%,rgba(255,255,255,.55),rgba(255,255,255,.08) 55%,transparent);pointer-events:none}
+#voiceBtn svg,#sendBtn svg{position:relative;z-index:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+@property --kc-a{syntax:"<angle>";initial-value:210deg;inherits:false}
+@media (prefers-reduced-motion:no-preference){ #voiceBtn,#sendBtn:not([disabled]){animation:kcSpin 9s linear infinite} }
+@keyframes kcSpin{to{--kc-a:570deg}}
+.composer .fine{font-size:11px!important;opacity:.7}
+
+/* ---------- sidebar ---------- */
+.side{background:var(--kc-glass-strong)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);border-right:1px solid var(--kc-edge)!important}
+.side .top .brand,.side .top .sidetitle{display:none!important}
+.side .top{gap:8px}
+.kc-sidenew{flex:1;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;border:1px solid var(--kc-edge);background:var(--kc-glass);font:600 15px/1 inherit;color:var(--kc-ink);box-shadow:var(--kc-shadow)}
+.kc-sidenew .kc-orb{width:30px;height:30px}
+.side .snav .navitem{border-radius:12px!important}
+#quickSettings{display:none!important}
+#archiveView{font-size:13px!important;color:var(--kc-muted)!important;padding:6px 12px!important}
+.side .sfoot .newpill,.side .sfoot .avatar{display:none!important}
+.kc-profile{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border-radius:16px;border:1px solid var(--kc-edge);background:var(--kc-glass);text-align:left;color:var(--kc-ink)}
+.kc-profile .kc-av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 14px/1 var(--kc-display);color:#fff;background:linear-gradient(135deg,var(--kc-indigo),var(--kc-teal));flex:none}
+.kc-profile span{flex:1;min-width:0}.kc-profile b{display:block;font-size:14px}.kc-profile small{display:block;color:var(--kc-muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc-profile svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;opacity:.7}
+.scrim{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+
+/* ---------- sheets get the same glass ---------- */
+.sheet .card{background:var(--kc-glass-strong)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur)}
+
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  :root{--kc-glass:rgba(255,255,255,.92);--kc-glass-strong:#fff}
+}
