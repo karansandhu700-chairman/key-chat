@@ -2471,7 +2471,7 @@ $("#attachBtn").onclick=()=>popMenu([
   {label:"Code",sub:"Plan, build and deploy a website",fn:()=>$("#agentBtn").click()}]);
 $("#file").onchange=e=>{ addFiles([...e.target.files]); e.target.value=""; };
 function setToggle(which,on){
-  if(which==="search"){ searchOn=on; if(on) setToggle("image",false); $("#searchBtn").classList.toggle("on",on); $("#searchBtn").setAttribute("aria-pressed",on); if(on&&!configured("groq")) toast("Web search needs a free Groq key. Get one at console.groq.com/keys, then add it in Settings → API Keys → Groq."); }
+  if(which==="search"){ searchOn=on; if(on) setToggle("image",false); $("#searchBtn").classList.toggle("on",on); $("#searchBtn").setAttribute("aria-pressed",on); if(on&&!configured("groq")&&!window.kcFreeSearch) toast("Web search needs a free Groq key. Get one at console.groq.com/keys, then add it in Settings → API Keys → Groq."); }
   else { imageOn=on; if(on) setToggle("search",false); $("#imageBtn").classList.toggle("on",on); $("#imageBtn").setAttribute("aria-pressed",on); input.placeholder=on?"Describe the image to create":"Message KC"; }
 }
 $("#searchBtn").onclick=()=>setToggle("search",!searchOn);
@@ -3387,6 +3387,8 @@ var homeGoal=false;
 <script src="live-video.js?v=2"></script>
 <script src="connected-apps.js?v=1"></script>
 <script src="kc-glass.js?v=7"></script>
+<script src="kc-files.js?v=1"></script>
+<script src="kc-search.js?v=4"></script>
 <script src="account.js?v=3"></script>
 <script src="setup.js?v=1"></script>
 </body>
