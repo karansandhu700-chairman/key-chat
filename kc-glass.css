@@ -141,3 +141,24 @@ html:is([data-bg],:not([data-bg])) body #agent .kc-starters button:active{transf
 #agent .asend svg{position:relative;z-index:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
 @media (prefers-reduced-motion:no-preference){ #agent .asend:not([disabled]){animation:kcSpin 9s linear infinite} }
 html:is([data-bg],:not([data-bg])) body #agent #aLive{background:color-mix(in srgb,#fff 50%,transparent)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);border-top:1px solid var(--kc-edge)!important}
+
+/* ---------- + menu, errors and the busy card in glass ---------- */
+html body .popm{background:var(--kc-glass-strong)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);border:1px solid var(--kc-edge)!important;box-shadow:0 18px 50px rgba(36,44,92,.18),0 1px 0 rgba(255,255,255,.8) inset!important;border-radius:22px!important;padding:6px!important;color:var(--kc-ink)}
+html body .popm button{border-radius:16px!important;color:var(--kc-ink)!important}
+html body .popm button b{font-weight:600}
+html body .popm button small{color:var(--kc-muted)!important}
+html body .popm button:active{background:color-mix(in srgb,var(--kc-indigo) 9%,transparent)!important}
+html body .popm button.on{background:color-mix(in srgb,var(--kc-indigo) 10%,transparent)!important}
+html body .popm button.on b::after{content:"  On"!important;font-size:11.5px;font-weight:600;color:var(--kc-indigo);padding-left:6px}
+html body .msg .err.kc-err,html body .msg .err{color:var(--kc-ink)!important;border:1px solid color-mix(in srgb,var(--kc-saffron) 45%,transparent)!important;background:color-mix(in srgb,var(--kc-saffron) 10%,rgba(255,255,255,.6))!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);border-radius:18px!important;padding:12px 14px!important;font-size:15px!important;line-height:1.5}
+.kc-errd{margin-top:6px;font-size:12.5px;color:var(--kc-muted);word-break:break-word}
+.kc-errd summary{cursor:pointer;color:var(--kc-muted);font-size:12.5px;list-style:none}
+.kc-errd summary::-webkit-details-marker{display:none}
+.kc-errd summary::after{content:" ›"}
+.kc-errd[open] summary{margin-bottom:4px}
+html body .msg .fixit{background:var(--kc-glass)!important;border:1px solid var(--kc-edge)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);border-radius:18px!important;padding:12px 14px!important;display:flex;flex-wrap:wrap;gap:8px}
+html body .msg .fixit p{width:100%;margin:0 0 2px!important;color:var(--kc-ink)!important;font-size:14.5px!important}
+html body .msg .fixit .btn{border-radius:999px!important;margin:0!important;background:rgba(255,255,255,.7)!important;color:var(--kc-ink)!important;border:1px solid var(--kc-edge)!important;padding:9px 15px!important;font-size:14px!important}
+html body .msg .fixit .btn[data-regen]{order:-1;background:var(--kc-indigo)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 6px 16px color-mix(in srgb,var(--kc-indigo) 35%,transparent)!important}
+html body .msg .aschat{display:inline-flex;align-items:center;margin:10px 0 2px;padding:8px 14px;border-radius:999px;background:var(--kc-glass);border:1px solid var(--kc-edge);-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);color:var(--kc-ink);font-size:14px;text-decoration:none}
+html body .msg .trail summary{color:var(--kc-muted)}

@@ -945,7 +945,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
 .platinum-status b{color:var(--text)}
 @media(max-width:500px){.platinum-grid{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="kc-glass.css?v=14">
+<link rel="stylesheet" href="kc-glass.css?v=15">
 </head>
 <body>
 <div id="vfull" data-st="listening"><div class="orb"></div><p id="vfullTxt">Listening…</p><button class="end" id="vfullEnd">End</button></div>
@@ -1795,7 +1795,7 @@ function dataUrlParts(u){ const m=/^data:([^;,]+);base64,(.*)$/.exec(u||""); if(
 async function editPhoto(pic, instruction, signal){
   const trail=[], t0=performance.now(), {mime,b64}=dataUrlParts(pic);
   const routes=EDIT_ROUTES.filter(r=>configured(r.p));
-  if(!routes.length) throw Object.assign(new Error("To edit photos, add a Google Gemini key (free from Google AI Studio) or an OpenAI key in Settings, AI providers. Background changes work without one."),{soft:true,nokey:true});
+  if(!routes.length) throw Object.assign(new Error("KC can remove or change the background of photos of people for free. Changing other parts of a photo, like the colour of a car, needs a Google Gemini or OpenAI key in Settings → AI providers for now."),{soft:true,nokey:true});
   for(const r of routes) for(const m of r.models){
     try{
       let out;
@@ -3366,7 +3366,7 @@ var homeGoal=false;
 })();
 </script>
 <script src="premium-features.js?v=35"></script><script src="keychat-v28.js?v=1"></script>
-<script src="native.js?v=35"></script>
+<script src="native.js?v=36"></script>
 <script src="local-ai.js?v=2"></script>
 <script src="photo-edit.js?v=2"></script>
 <script src="centres.js?v=5"></script>
@@ -3386,7 +3386,7 @@ var homeGoal=false;
 <script src="tasks.js?v=2"></script>
 <script src="live-video.js?v=2"></script>
 <script src="connected-apps.js?v=1"></script>
-<script src="kc-glass.js?v=7"></script>
+<script src="kc-glass.js?v=12"></script>
 <script src="kc-files.js?v=1"></script>
 <script src="kc-search.js?v=4"></script>
 <script src="account.js?v=3"></script>

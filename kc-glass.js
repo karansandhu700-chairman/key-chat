@@ -83,6 +83,46 @@ function boot(){
   const ch=document.getElementById("chats"); if(ch) new MutationObserver(labels).observe(ch,{childList:true,subtree:true});
   pass();
 }
+
+/* ---------- plain words: errors say what happened and what to do; the technical text stays behind "Details" ---------- */
+const tt=x=>{ try{ return window.kcI18n?window.kcI18n.t(x):x; }catch(_){ return x; } };
+const PLAIN=[
+  [/All free AI models are busy|Every free model.{0,12}busy|No model answered/i,"KC's free AI is very busy right now. Tap Try again in a few seconds."],
+  [/None of your active models can read photos/i,"KC couldn't read this photo right now. Tap Try again, or type what the photo shows."],
+  [/Web search needs/i,"Web search couldn't run right now. Tap Try again in a minute."],
+  [/Failed to fetch|NetworkError|Load failed|ERR_INTERNET|offline/i,"KC couldn't reach the internet. Check your connection and tap Try again."],
+  [/\b(401|403)\b|invalid.{0,12}key|incorrect api key|unauthori[sz]ed/i,"The AI service didn't accept the key saved in Settings. Check it in Settings → AI providers, or remove it to use KC's free AI."],
+  [/\b429\b|rate.?limit|quota|too many requests/i,"KC's free AI has reached its limit for the moment. Tap Try again in a minute."],
+  [/\b5\d\d\b|Unexpected token|not valid JSON|timed? ?out|aborted/i,"The AI service had a problem. Tap Try again."]
+];
+const TECH=/\b(api|provider|endpoint|http|json|token|model id|stack|undefined|null)\b/i;
+function plain(msg){
+  const m=String(msg||""); for(const [re,say] of PLAIN) if(re.test(m)) return say;
+  return TECH.test(m)?"Something went wrong. Tap Try again.":null;
+}
+const escH=x=>String(x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function plainWords(){
+  if(typeof msgHtml!=="function"||msgHtml.__kc) return;
+  const prev=msgHtml;
+  msgHtml=function(m,i,last){
+    let h=prev.apply(this,arguments);
+    if(m&&m.role!=="user"&&m.error){
+      const say=plain(m.error);
+      if(say) h=h.replace(/<div class="err">[\s\S]*?<\/div>/,`<div class="err kc-err"><span>${escH(tt(say))}</span>${m.trail&&m.trail.length?"":`<details class="kc-errd"><summary>${escH(tt("Details"))}</summary>${escH(m.error)}</details>`}</div>`);
+      else h=h.replace('<div class="err">','<div class="err kc-err">');
+      h=h.replace(/<div class="fixit"><p>The free shared servers are busy[\s\S]*?<\/p>/,()=>{
+        const mb=((window.kcPhone&&kcPhone.SIZES&&kcPhone.SIZES[kcPhone.size])||{}).mb||1426, gb=(mb/1024).toFixed(1);
+        return `<div class="fixit"><p>${escH(tt(`To never wait, download KC's own AI to this phone once (${gb} GB): it then answers even offline.`))}</p>`;
+      }).replace(/>Use KC's own model</,">"+escH(tt("Download KC's AI"))+"<").replace(/>Add a free key \(1 min\)</,">"+escH(tt("Add a free key"))+"<");
+      h=h.replace('<details class="trail" open><summary>What was tried</summary>','<details class="trail"><summary>'+escH(tt("Details"))+'</summary>');
+    }
+    return h;
+  };
+  msgHtml.__kc=true;
+  try{ renderThread(); }catch(_){}
+}
+
 boot();
-window.kcGlass={pass};
+plainWords();
+window.kcGlass={pass,plain};
 })();
