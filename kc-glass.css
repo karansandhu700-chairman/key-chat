@@ -107,8 +107,37 @@ html:is([data-bg],:not([data-bg])) body .composer .box:focus-within{box-shadow:v
 .scrim{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 
 /* ---------- sheets get the same glass ---------- */
-.sheet .card{background:var(--kc-glass-strong)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur)}
+
 
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   :root{--kc-glass:rgba(255,255,255,.92);--kc-glass-strong:#fff}
 }
+
+/* ---------- Settings and Code: the same living light inside full panels ---------- */
+:root{--kc-aurora:
+  radial-gradient(60% 34% at 8% 6%,color-mix(in srgb,var(--kc-indigo) 30%,transparent),transparent 70%),
+  radial-gradient(55% 32% at 100% 30%,color-mix(in srgb,var(--kc-teal) 26%,transparent),transparent 70%),
+  radial-gradient(70% 36% at 60% 104%,color-mix(in srgb,var(--kc-saffron) 30%,transparent),transparent 70%),
+  radial-gradient(40% 24% at 20% 72%,color-mix(in srgb,#c2417a 12%,transparent),transparent 70%)}
+html:is([data-bg],:not([data-bg])) body .sheet .card,html:is([data-bg],:not([data-bg])) body #settings.sheet .card,html:is([data-bg],:not([data-bg])) body #agent.sheet .card{background-color:var(--kc-mist)!important;background-image:var(--kc-aurora)!important;border:1px solid var(--kc-edge)!important}
+html:is([data-bg],:not([data-bg])) body #settings.sheet .card,html:is([data-bg],:not([data-bg])) body #agent.sheet .card{border:0!important}
+html:is([data-bg],:not([data-bg])) body #settings .card,html:is([data-bg],:not([data-bg])) body #agent .card{background-attachment:fixed!important}
+html:is([data-bg],:not([data-bg])) body .sheet .card .hd{background:transparent!important}
+html:is([data-bg],:not([data-bg])) body .sheet .sgrp,html:is([data-bg],:not([data-bg])) body .sheet label.search{background:var(--kc-glass)!important;border:1px solid var(--kc-edge)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 6px 22px rgba(36,44,92,.07)!important}
+html:is([data-bg],:not([data-bg])) body .sheet .sgrp > *{background:transparent!important}
+html:is([data-bg],:not([data-bg])) body .sheet .seg{background:color-mix(in srgb,#fff 45%,transparent)!important;border:1px solid var(--kc-edge)!important}
+html:is([data-bg],:not([data-bg])) body .sheet .seg button.on{background:var(--kc-glass-strong)!important}
+/* Code */
+html:is([data-bg],:not([data-bg])) body #agent #aHomeV{background-color:var(--kc-mist)!important;background-image:var(--kc-aurora)!important;background-attachment:fixed!important}
+html:is([data-bg],:not([data-bg])) body #agent .ahempty,html:is([data-bg],:not([data-bg])) body #agent .acomp{background:transparent!important}
+html:is([data-bg],:not([data-bg])) body #agent .apill{background:var(--kc-glass)!important;border:1px solid var(--kc-edge)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);box-shadow:var(--kc-shadow)!important}
+html:is([data-bg],:not([data-bg])) body #agent .apill:focus-within{box-shadow:var(--kc-shadow),0 0 0 3px color-mix(in srgb,var(--kc-indigo) 22%,transparent)!important}
+html:is([data-bg],:not([data-bg])) body #agent .kc-starters button{background:var(--kc-glass)!important;border:1px solid var(--kc-edge)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 4px 14px rgba(36,44,92,.07);border-radius:18px!important;color:var(--kc-ink)!important}
+html:is([data-bg],:not([data-bg])) body #agent .kc-starters button:active{transform:scale(.98)}
+#agent .asend:not([disabled]){position:relative;overflow:hidden;border:0!important;color:#fff!important;
+  background:conic-gradient(from var(--kc-a,210deg),var(--kc-indigo),var(--kc-teal),var(--kc-saffron),var(--kc-indigo))!important;
+  box-shadow:0 0 0 1px rgba(255,255,255,.55) inset,0 6px 18px color-mix(in srgb,var(--kc-indigo) 40%,transparent)!important}
+#agent .asend:not([disabled])::before{content:"";position:absolute;inset:2px;border-radius:inherit;background:radial-gradient(120% 90% at 30% 15%,rgba(255,255,255,.55),rgba(255,255,255,.08) 55%,transparent);pointer-events:none}
+#agent .asend svg{position:relative;z-index:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+@media (prefers-reduced-motion:no-preference){ #agent .asend:not([disabled]){animation:kcSpin 9s linear infinite} }
+html:is([data-bg],:not([data-bg])) body #agent #aLive{background:color-mix(in srgb,#fff 50%,transparent)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);border-top:1px solid var(--kc-edge)!important}
