@@ -169,3 +169,10 @@ html body .msg .btn.kc-puter-edit{margin:10px 0 2px;display:inline-flex}
 .kc-pub-out{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;background:color-mix(in srgb,var(--kc-teal) 12%,rgba(255,255,255,.7));border-top:1px solid var(--kc-edge);font-size:14px;color:var(--kc-ink)}
 .kc-pub-out a{color:var(--kc-indigo);font-weight:600;word-break:break-all}
 .kc-pub-out button{border:1px solid var(--kc-edge);background:rgba(255,255,255,.8);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--kc-ink)}
+/* Code chat: changes fold to one line; the code is one tap away */
+html body #aLog .adiff{background:var(--kc-glass)!important;border:1px solid var(--kc-edge)!important;-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur)}
+html body #aLog .adiff pre{display:none}
+html body #aLog .adiff.kc-open pre{display:block;background:var(--code,#f6f8fa)}
+html body #aLog .adiff .adh{cursor:pointer}
+html body #aLog .adiff .adh::after{content:"Show code \203A";margin-left:auto;font-size:12.5px;color:var(--kc-indigo);font-weight:600;white-space:nowrap;padding-left:8px}
+html body #aLog .adiff.kc-open .adh::after{content:"Hide code"}
