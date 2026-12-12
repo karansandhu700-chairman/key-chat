@@ -945,7 +945,7 @@ html[data-light] #kcCreateHub .kc-create-shell {
 .platinum-status b{color:var(--text)}
 @media(max-width:500px){.platinum-grid{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="kc-glass.css?v=18">
+<link rel="stylesheet" href="kc-glass.css?v=19">
 </head>
 <body>
 <div id="vfull" data-st="listening"><div class="orb"></div><p id="vfullTxt">Listening…</p><button class="end" id="vfullEnd">End</button></div>
@@ -2654,6 +2654,7 @@ WEB ACTIONS: You can also use [[do: TOOL | details]] to search the web and gathe
 - [[do: compare | thing A vs thing B]] — detailed comparison
 - [[do: analyse | topic or URL]] — extract insights
 Use these to gather real data before writing code. Results come back in the next turn.
+LANGUAGE: Reply in the language and script the user wrote in (Hindi in Devanagari, Punjabi in Gurmukhi, Hinglish in Latin letters, and so on); keep your replies plain and friendly, no jargon. Understand requests in any language: colours like laal/lal = red, neela = blue, peela = yellow, hara = green, kaala/kala = black, safed/chitta = white, gulabi = pink, narangi/santri = orange, bhura = brown; bada = bigger, chhota = smaller, upar = top, neeche = bottom, button = button. Write the website's visible text in the language the user asks for; if they don't say, use the language and script of their request (Hinglish requests get English text with Indian details).
 Files now: ${Object.keys(F).join(", ")||"(empty)"}${rules}`;
 }
 function clean(c){ c=c.replace(/^\n/,""); const m=c.match(/^```[\w-]*\n([\s\S]*?)\n```\s*$/); return m?m[1]:c.replace(/\n$/,""); }
@@ -2727,7 +2728,7 @@ function renderAgent(){
   for(const m of a.msgs){ const d=document.createElement("div");
     if(m.role==="user"&&m.tool){ d.className="am t"; d.textContent=m.content.slice(0,1500); }
     else if(m.role==="user"){ d.className="am u"; d.textContent=m.content; }
-    else { d.className="am"; d.innerHTML=md(m.content.replace(/<write path="([^"]*)">[\s\S]*?<\/write>/g,"Wrote `$1`").replace(/<edit path="([^"]*)">[\s\S]*?<\/edit>/g,"Edited `$1`").replace(/<(ls|read|search|run|delete|todo|preview)\b[^>]*?(\/>|>[\s\S]*?<\/\1>)/g,"")); }
+    else { d.className="am"; d.innerHTML=md(m.content.replace(/<write path="([^"]*)">[\s\S]*?<\/write>/g,"✓ Made `$1`").replace(/<edit path="([^"]*)">[\s\S]*?<\/edit>/g,"✓ Changed `$1`").replace(/<(ls|read|search|run|delete|todo|preview)\b[^>]*?(\/>|>[\s\S]*?<\/\1>)/g,"")); }
     log.appendChild(d); }
   log.scrollTop=log.scrollHeight; renderStats(); renderFiles(); 
 }
@@ -3386,7 +3387,7 @@ var homeGoal=false;
 <script src="tasks.js?v=2"></script>
 <script src="live-video.js?v=2"></script>
 <script src="connected-apps.js?v=1"></script>
-<script src="kc-glass.js?v=14"></script>
+<script src="kc-glass.js?v=15"></script>
 <script src="kc-files.js?v=1"></script>
 <script src="kc-search.js?v=4"></script>
 <script src="kc-cloud.js?v=3"></script>

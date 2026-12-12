@@ -124,6 +124,10 @@ function plainWords(){
   try{ renderThread(); }catch(_){}
 }
 
+/* Code chat: hide the grey "wrote x (614 chars)" rows when the same change already shows as a line below */
+function tidySteps(){ document.querySelectorAll("#aLog .steps").forEach(st=>{ if(!st.querySelector(".adiff")) return;
+  st.querySelectorAll(".astep:not(.chk) summary b").forEach(b=>{ if(/^(wrote|edited|deleted)\s/i.test(b.textContent.trim())) b.closest(".astep").classList.add("kc-dup"); }); }); }
+if(typeof renderAgent==="function"){ const prevRA=renderAgent; renderAgent=function(){ const r=prevRA.apply(this,arguments); try{ tidySteps(); }catch(_){} return r; }; }
 /* Code chat: tap a change's header to show or hide its code (Undo still works) */
 document.addEventListener("click",e=>{ const h=e.target.closest&&e.target.closest("#aLog .adiff .adh"); if(!h||e.target.closest("[data-undo]")) return; h.parentElement.classList.toggle("kc-open"); });
 
