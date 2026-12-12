@@ -13,14 +13,17 @@ try{
 const MODEL="kc-backup";
 const signedIn=()=>{ try{ return !!(window.KC_CONFIG?.accountsUrl && window.kcAccount?.user()?.session); }catch(_){ return false; } };
 const blocked=()=>{ try{ return S.platinum?.profile==="private" || !!window.KeyChatLocalOnly?.enabled; }catch(_){ return false; } };
+/* use the backup only once KC's server says it has it (an older server would answer "Pro needed") */
+let ready=false;
+try{ const u=window.KC_CONFIG?.accountsUrl; if(u) fetch(u,{method:"GET"}).then(r=>r.json()).then(j=>{ ready=!!(j&&j.backupAI); }).catch(()=>{}); }catch(_){}
 const orig=window.candidates;
 if(typeof orig!=="function") return;
 window.candidates=function(opts){
   const list=orig.apply(this,arguments)||[];
   const o=opts||{};
-  if(o.search||o.vision||blocked()||!signedIn()) return list;
+  if(!ready||o.search||o.vision||blocked()||!signedIn()) return list;
   if(list.some(e=>e.p==="kc")) return list;
   return [...list,{p:"kc",m:MODEL,on:true,kcCloud:true}];
 };
-window.kcCloudBackup={MODEL,signedIn};
+window.kcCloudBackup={MODEL,signedIn,ready:()=>ready};
 })();
