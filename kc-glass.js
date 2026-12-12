@@ -124,6 +124,9 @@ function plainWords(){
   try{ renderThread(); }catch(_){}
 }
 
+/* Code chat: tap a change's header to show or hide its code (Undo still works) */
+document.addEventListener("click",e=>{ const h=e.target.closest&&e.target.closest("#aLog .adiff .adh"); if(!h||e.target.closest("[data-undo]")) return; h.parentElement.classList.toggle("kc-open"); });
+
 boot();
 plainWords();
 window.kcGlass={pass,plain};
