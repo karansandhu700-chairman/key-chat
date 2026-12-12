@@ -68,11 +68,11 @@ function discover(){close();tab="Featured";search.value="";render();panel.classL
 const settings=q("#quickSettings");if(settings)settings.onclick=()=>{close();q("#openSettings").click()}
 const attach=q("#attachBtn");
 if(attach)attach.onclick=()=>popMenu([
- {label:"Photos & files",sub:"Images, documents and source files",fn:()=>q("#file").click()},
- {label:"Web search",sub:"Search-enabled chat provider",on:searchOn,fn:()=>setToggle("search",!searchOn)},
- {label:"Create image",sub:"Uses your configured image provider",on:imageOn,fn:()=>setToggle("image",!imageOn)},
- {label:"Create a file",sub:"Make a document, presentation, spreadsheet or project",fn:()=>q("[data-open-create]")?.click()},
- {label:"Workspace",sub:"Plan, build and manage a project",fn:()=>q("#agentBtn").click()}
+ {label:"Photos & files",sub:"Photos, PDF, Word, Excel, PowerPoint, voice notes",fn:()=>q("#file").click()},
+ {label:"Search the web",sub:"Fresh answers with sources",on:searchOn,fn:()=>setToggle("search",!searchOn)},
+ {label:"Create an image",sub:"Describe it and KC draws it",on:imageOn,fn:()=>setToggle("image",!imageOn)},
+ {label:"Make a file",sub:"PDF, Word, slides or a spreadsheet",fn:()=>q("[data-open-create]")?.click()},
+ {label:"Build an app or website",sub:"See it live as KC builds it",fn:()=>q("#agentBtn").click()}
 ]);
 const camera=mk("input");camera.type="file";camera.accept="image/*";camera.setAttribute("capture","environment");camera.hidden=true;document.body.append(camera);camera.onchange=()=>{addFiles([...camera.files]);camera.value=""};
 // Test up to three configured chat-capable models, using the same provider functions and stats as chat.
