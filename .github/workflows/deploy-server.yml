@@ -35,7 +35,7 @@ jobs:
         run: |
           if [ -z "$CF_TOKEN" ]; then echo "::error::Repository secret CLOUDFLARE_API_TOKEN is missing"; exit 1; fi
           curl -sS -H "Authorization: Bearer $CF_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | python3 -c 'import json,sys;j=json.load(sys.stdin);print("token check:",(j.get("result") or {}).get("status") or j.get("errors"))' || echo "token check skipped (account tokens verify elsewhere)"
-      - name: Update database tables (safe: CREATE IF NOT EXISTS only)
+      - name: "Update database tables (safe, CREATE IF NOT EXISTS only)"
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
