@@ -114,6 +114,8 @@ function plainWords(){
         const mb=((window.kcPhone&&kcPhone.SIZES&&kcPhone.SIZES[kcPhone.size])||{}).mb||1426, gb=(mb/1024).toFixed(1);
         return `<div class="fixit"><p>${escH(tt(`To never wait, download KC's own AI to this phone once (${gb} GB): it then answers even offline.`))}</p>`;
       }).replace(/>Use KC's own model</,">"+escH(tt("Download KC's AI"))+"<").replace(/>Add a free key \(1 min\)</,">"+escH(tt("Add a free key"))+"<");
+      /* no "download the AI" or "add a key" asks in the chat: ChatGPT never asks that. Both stay in Settings. */
+      h=h.replace(/(<div class="fixit">)<p>[\s\S]*?<\/p>/,"$1").replace(/<button class="btn" data-phoneget[^>]*>[\s\S]*?<\/button>\s*/,"").replace(/<button class="btn ghost" data-kcsetup[^>]*>[\s\S]*?<\/button>\s*/,"");
       h=h.replace('<details class="trail" open><summary>What was tried</summary>','<details class="trail"><summary>'+escH(tt("Details"))+'</summary>');
     }
     return h;
