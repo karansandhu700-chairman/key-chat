@@ -26,7 +26,7 @@ export default {
       "Access-Control-Allow-Methods": "POST, GET, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
     const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
-    if (req.method === "GET") return out({ ok: true, service: "kc-accounts" });
+    if (req.method === "GET") return out({ ok: true, service: "kc-accounts", backupAI: !!env.AI });
     /* Stripe webhook: raw body, not JSON, verified by signature */
     const url = new URL(req.url);
     if (req.method === "POST" && url.pathname === "/stripe-webhook") {
