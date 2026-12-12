@@ -55,3 +55,20 @@ r=await call({action:'checkout',session:ann,plan:'month',cur:'usd',origin:'https
 r=await call({action:'getLicence',session:ann}); ok(r.ok&&r.code===null,'getLicence returns null before any payment');
 db.prepare("INSERT INTO licences(email,code,plan,stripe_session,created_at) VALUES(?,?,?,?,?)").run('ann@x.com','KC-test.sig','month','cs_test',Date.now());
 r=await call({action:'getLicence',session:ann}); ok(r.ok&&r.code==='KC-test.sig'&&r.plan==='month','getLicence returns stored code after payment');
+
+// ---- KC backup AI (Workers AI) ----
+{
+  const sse=(parts)=>new ReadableStream({start(c){const e=new TextEncoder();for(const p of parts)c.enqueue(e.encode(p));c.close();}});
+  let lastRun=null;
+  env.AI={run:async(model,opts)=>{lastRun={model,opts};return sse(['data: {"response":"Nam"}\n\ndata: {"respo','nse":"aste"}\n\n','data: [DONE]\n\n']);}};
+  const ai=async(o)=>{const r=await W.fetch(new Request('https://w/ai',{method:'POST',headers:{Origin:'https://karansandhu700-chairman.github.io'},body:JSON.stringify(o)}),env);return {status:r.status,type:r.headers.get('content-type'),text:await r.text()};};
+  let r=await ai({provider:'kc',body:{messages:[{role:'user',content:'hi'}]}}); ok(r.status===401,'backup AI needs sign-in');
+  r=await ai({session:ann,provider:'kc',body:{messages:[{role:'system',content:'Be brief'},{role:'user',content:[{type:'text',text:'hello'},{type:'image_url',image_url:{url:'data:x'}}]}],stream:true}});
+  const txt=r.text.split('\n').filter(l=>l.startsWith('data: {')).map(l=>JSON.parse(l.slice(6)).choices[0].delta.content).join('');
+  ok(r.status===200&&/event-stream/.test(r.type)&&txt==='Namaste'&&r.text.includes('[DONE]'),'backup AI streams in OpenAI format, split chunks joined');
+  ok(lastRun.model.includes('llama-4-scout')&&lastRun.opts.messages[1].content==='hello'&&lastRun.opts.messages.length===2,'photos stripped, text kept, system kept');
+  for(let i=0;i<19;i++) await ai({session:ann,provider:'kc',body:{messages:[{role:'user',content:'q'+i}]}});
+  r=await ai({session:ann,provider:'kc',body:{messages:[{role:'user',content:'one more'}]}}); ok(r.status===429&&/20 times/.test(r.text),'backup AI capped at 20 a day per user');
+  r=await ai({session:own,provider:'groq',body:{messages:[{role:'user',content:'x'}]}}); ok(r.status===403&&/Pro/.test(r.text),'other providers still need Pro');
+  delete env.AI; r=await ai({session:own,provider:'kc',body:{messages:[{role:'user',content:'x'}]}}); ok(r.status===503&&/not switched on/.test(r.text),'clear message when the AI binding is missing');
+}

@@ -330,21 +330,64 @@ const AI_PROVIDERS = {
   cerebras: { base: "https://api.cerebras.ai/v1", envKey: "CEREBRAS_KEY" },
 };
 const AI_DAILY_LIMIT = 500; /* requests per user per day across all providers */
+const KC_BACKUP_LIMIT = 20;  /* backup answers per signed-in user per day (the free Workers AI allowance is shared by everyone) */
+const KC_BACKUP_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
+
+/* Workers AI streams {"response":"..."} lines; KC's app reads the OpenAI chat format. Convert, and pass through
+   anything that is already in OpenAI format. */
+function toOpenAIStream(src, model) {
+  const dec = new TextDecoder(), enc2 = new TextEncoder(); let buf = "";
+  const chunk = t => enc2.encode("data: " + JSON.stringify({ object: "chat.completion.chunk", model, choices: [{ index: 0, delta: { content: t } }] }) + "\n\n");
+  return src.pipeThrough(new TransformStream({
+    transform(c, ctl) {
+      buf += dec.decode(c, { stream: true });
+      const lines = buf.split("\n"); buf = lines.pop();
+      for (const ln of lines) {
+        const l = ln.trim(); if (!l.startsWith("data:")) continue;
+        const d = l.slice(5).trim(); if (!d) continue;
+        if (d === "[DONE]") { ctl.enqueue(enc2.encode("data: [DONE]\n\n")); continue; }
+        try { const j = JSON.parse(d); if (j.choices) ctl.enqueue(enc2.encode("data: " + d + "\n\n")); else if (typeof j.response === "string" && j.response) ctl.enqueue(chunk(j.response)); } catch (_) {}
+      }
+    },
+    flush(ctl) { ctl.enqueue(enc2.encode("data: [DONE]\n\n")); }
+  }));
+}
+async function kcBackup(q, env, u, day, out, corsHeaders) {
+  if (!env.AI) return out({ ok: false, error: "KC's backup AI is not switched on yet." }, 503);
+  const used = (await env.DB.prepare("SELECT requests FROM ai_usage WHERE email=? AND day=? AND provider='kc'").bind(u.email, day).first())?.requests || 0;
+  if (used >= KC_BACKUP_LIMIT) return out({ ok: false, error: "KC's backup AI has answered " + KC_BACKUP_LIMIT + " times for you today. The free servers usually free up in a few minutes; try again soon." }, 429);
+  /* text only, last 12 turns, capped size: keeps the shared free allowance going further */
+  const msgs = (Array.isArray(q.body?.messages) ? q.body.messages : []).map(m => ({
+    role: m.role === "assistant" || m.role === "system" ? m.role : "user",
+    content: typeof m.content === "string" ? m.content : Array.isArray(m.content) ? m.content.filter(x => x && x.type === "text").map(x => x.text).join("\n") : ""
+  })).filter(m => m.content).slice(-12).map(m => ({ ...m, content: m.content.slice(0, 12000) }));
+  if (!msgs.length) return out({ ok: false, error: "Nothing to answer." }, 400);
+  let res;
+  try { res = await env.AI.run(KC_BACKUP_MODEL, { messages: msgs, stream: true, max_tokens: 1200 }); }
+  catch (e) { return out({ ok: false, error: "KC's backup AI is busy too: " + String(e && e.message || e).slice(0, 120) }, 503); }
+  await env.DB.prepare("INSERT INTO ai_usage(email,day,provider,requests,tokens_in,tokens_out) VALUES(?,?,'kc',1,0,0) ON CONFLICT(email,day,provider) DO UPDATE SET requests=requests+1").bind(u.email, day).run();
+  return new Response(toOpenAIStream(res, KC_BACKUP_MODEL), { status: 200, headers: { ...corsHeaders, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" } });
+}
 
 async function aiProxy(req, env, corsHeaders) {
   const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   let q;
   try { q = JSON.parse(await req.text()); } catch { return out({ ok: false, error: "Bad request" }, 400); }
 
-  /* Auth: verify session token and check Pro status */
+  /* Auth: every caller must be signed in */
   if (!q.session) return out({ ok: false, error: "Sign in to use KC AI" }, 401);
   const u = await session(env, q.session);
+  const day = new Date().toISOString().slice(0, 10);
+
+  /* KC's own backup AI (Cloudflare Workers AI, free daily allowance): any signed-in user, small daily cap,
+     used by the app only after every free shared model has failed. No outside key is involved. */
+  if (q.provider === "kc" || q.provider === "cf") return await kcBackup(q, env, u, day, out, corsHeaders);
+
   const row = await env.DB.prepare("SELECT plan, pro_until FROM users WHERE email=?").bind(u.email).first();
   if (!row || !/pro/i.test(row.plan || "")) return out({ ok: false, error: "KC Pro needed. Upgrade in Plans to use KC AI models.", fix: "pro" }, 403);
-  if (row.pro_until && row.pro_until < new Date().toISOString().slice(0, 10)) return out({ ok: false, error: "Your Pro has expired. Renew to keep using KC AI.", fix: "pro" }, 403);
+  if (row.pro_until && row.pro_until < day) return out({ ok: false, error: "Your Pro has expired. Renew to keep using KC AI.", fix: "pro" }, 403);
 
   /* Rate limit: daily cap */
-  const day = new Date().toISOString().slice(0, 10);
   const usage = await env.DB.prepare("SELECT SUM(requests) as total FROM ai_usage WHERE email=? AND day=?").bind(u.email, day).first();
   const used = usage?.total || 0;
   if (used >= AI_DAILY_LIMIT) return out({ ok: false, error: `Daily limit reached (${AI_DAILY_LIMIT} requests). Resets at midnight UTC.` }, 429);

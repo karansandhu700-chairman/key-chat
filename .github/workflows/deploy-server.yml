@@ -1,0 +1,66 @@
+name: Deploy KC server (Cloudflare)
+
+# Publishes server/cloudflare/worker.js (KC accounts + KC's backup AI) to the owner's
+# Cloudflare account. Runs the server tests first; deploys only if they all pass;
+# then checks the live server answers. Needs the repository secret CLOUDFLARE_API_TOKEN.
+on:
+  push:
+    branches: [main]
+    paths: [server/cloudflare/**, .github/workflows/deploy-server.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Server tests
+        run: |
+          node server/cloudflare/test.mjs | tee /tmp/t.txt
+          if grep -q '^FAIL' /tmp/t.txt; then echo "Tests failed: not deploying"; exit 1; fi
+      - name: Check the token is present
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CF_TOKEN" ]; then echo "::error::Repository secret CLOUDFLARE_API_TOKEN is missing"; exit 1; fi
+          curl -sS -H "Authorization: Bearer $CF_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | python3 -c 'import json,sys;j=json.load(sys.stdin);print("token check:",(j.get("result") or {}).get("status") or j.get("errors"))' || echo "token check skipped (account tokens verify elsewhere)"
+      - name: Update database tables (safe: CREATE IF NOT EXISTS only)
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          A="e753ad62fe5d3cc739f72a71e5e71e6d"; DB="e59b15c0-27d8-45b1-a944-7ee4fa576ef5"
+          sql=open("server/cloudflare/schema.sql").read()
+          req=urllib.request.Request(f"https://api.cloudflare.com/client/v4/accounts/{A}/d1/database/{DB}/query",
+              data=json.dumps({"sql":sql}).encode(), method="POST",
+              headers={"Authorization":"Bearer "+os.environ["CF_TOKEN"],"Content-Type":"application/json"})
+          r=json.load(urllib.request.urlopen(req)); print("schema applied:", r.get("success"))
+          PY
+      - name: Deploy
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          OWNER_EMAIL: karansandhu700@gmail.com
+        run: |
+          URL=$(bash server/cloudflare/deploy.sh)
+          echo "Live at $URL"; echo "URL=$URL" >> "$GITHUB_ENV"
+      - name: Check the live server
+        run: |
+          sleep 5
+          curl -fsS "$URL" | tee /tmp/h.json; echo
+          grep -q '"ok":true' /tmp/h.json
+          code=$(curl -s -o /tmp/a.json -w '%{http_code}' -X POST "$URL/ai" -H 'Origin: https://karansandhu700-chairman.github.io' -d '{"provider":"kc","body":{"messages":[{"role":"user","content":"hi"}]}}')
+          cat /tmp/a.json; echo; echo "AI route without sign-in -> $code (expect 401)"; [ "$code" = 401 ]
+          curl -s -X POST "$URL" -H 'Origin: https://karansandhu700-chairman.github.io' -d '{"action":"nope"}' | tee /tmp/u.json; echo
+          grep -q 'Unknown action' /tmp/u.json

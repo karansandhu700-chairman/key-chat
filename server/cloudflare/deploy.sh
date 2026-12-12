@@ -18,7 +18,7 @@ META=$(python3 - "$DB" "$ORIGINS" "${GOOGLE_CLIENT_ID:-}" <<'PY'
 import json,sys
 db,origins,cid=sys.argv[1:4]
 print(json.dumps({"main_module":"worker.js","compatibility_date":"2026-11-01","keep_bindings":["secret_text"],
- "bindings":[{"type":"d1","name":"DB","id":db},{"type":"plain_text","name":"ORIGINS","text":origins},{"type":"plain_text","name":"GOOGLE_CLIENT_ID","text":cid}]}))
+ "bindings":[{"type":"d1","name":"DB","id":db},{"type":"plain_text","name":"ORIGINS","text":origins},{"type":"plain_text","name":"GOOGLE_CLIENT_ID","text":cid},{"type":"ai","name":"AI"}]}))
 PY
 )
 curl -fsS "${AUTH[@]}" -X PUT "$API/workers/scripts/$NAME" -F "metadata=$META;type=application/json" -F "worker.js=@worker.js;type=application/javascript+module" >/dev/null
