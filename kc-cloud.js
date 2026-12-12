@@ -15,7 +15,10 @@ const signedIn=()=>{ try{ return !!(window.KC_CONFIG?.accountsUrl && window.kcAc
 const blocked=()=>{ try{ return S.platinum?.profile==="private" || !!window.KeyChatLocalOnly?.enabled; }catch(_){ return false; } };
 /* use the backup only once KC's server says it has it (an older server would answer "Pro needed") */
 let ready=false;
-try{ const u=window.KC_CONFIG?.accountsUrl; if(u) fetch(u,{method:"GET"}).then(r=>r.json()).then(j=>{ ready=!!(j&&j.backupAI); }).catch(()=>{}); }catch(_){}
+/* asked on the first tap or key press, not on load: opening KC contacts no outside server */
+const probe=()=>{ ["pointerdown","keydown"].forEach(t=>removeEventListener(t,probe,true));
+  try{ const u=window.KC_CONFIG?.accountsUrl; if(u&&signedIn()&&!blocked()) fetch(u,{method:"GET"}).then(r=>r.json()).then(j=>{ ready=!!(j&&j.backupAI); }).catch(()=>{}); }catch(_){} };
+["pointerdown","keydown"].forEach(t=>addEventListener(t,probe,true));
 const orig=window.candidates;
 if(typeof orig!=="function") return;
 window.candidates=function(opts){

@@ -162,3 +162,5 @@ html body .msg .fixit .btn{border-radius:999px!important;margin:0!important;back
 html body .msg .fixit .btn[data-regen]{order:-1;background:var(--kc-indigo)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 6px 16px color-mix(in srgb,var(--kc-indigo) 35%,transparent)!important}
 html body .msg .aschat{display:inline-flex;align-items:center;margin:10px 0 2px;padding:8px 14px;border-radius:999px;background:var(--kc-glass);border:1px solid var(--kc-edge);-webkit-backdrop-filter:var(--kc-blur);backdrop-filter:var(--kc-blur);color:var(--kc-ink);font-size:14px;text-decoration:none}
 html body .msg .trail summary{color:var(--kc-muted)}
+html body .msg .fixit.kc-puter .btn[data-kcputer],html body .msg .btn.kc-puter-edit{background:var(--kc-indigo)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 6px 16px color-mix(in srgb,var(--kc-indigo) 35%,transparent)!important;border-radius:999px!important;padding:10px 18px!important}
+html body .msg .btn.kc-puter-edit{margin:10px 0 2px;display:inline-flex}
