@@ -20,7 +20,7 @@ jobs:
     outputs:
       langs: ${{ steps.l.outputs.langs }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: l
         # languages the model writes badly (hand/only.json) are left out: their texts would be turned away anyway
         run: echo "langs=$(jq -c --slurpfile o scripts/translate/hand/only.json 'map(select(.code as $c | $o[0] | index($c) | not))' scripts/translate/list.json)" >> "$GITHUB_OUTPUT"
@@ -34,8 +34,8 @@ jobs:
       matrix:
         lang: ${{ fromJson(needs.list.outputs.langs) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Get the model
@@ -48,7 +48,7 @@ jobs:
           CODE: ${{ matrix.lang.code }}
           NAME: ${{ matrix.lang.name }}
         run: node scripts/translate/run.mjs "$RUNNER_TEMP/model.gguf" "$CODE" "$NAME" 320
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: raw-${{ matrix.lang.code }}
           path: scripts/translate/raw/${{ matrix.lang.code }}.json
@@ -60,10 +60,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: scripts/translate/raw
           merge-multiple: true

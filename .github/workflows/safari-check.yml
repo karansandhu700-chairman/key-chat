@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Playwright's own ready-made image: installing WebKit's system packages here once hung for 15 minutes
       - name: Get Safari's engine
         run: docker pull -q mcr.microsoft.com/playwright:v1.56.1-noble

@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: KC in the engine of iOS ${{ matrix.ios }}
         run: |
           mkdir -p /tmp/pw
@@ -40,6 +40,6 @@ jobs:
               mkdir -p /root/pw && cd /root/pw && npm init -y > /dev/null && npm install --unsafe-perm ${{ matrix.package }} 2>&1 | tail -12
               cp -r /kc /tmp/kc; cd /pw && node /tmp/kc/.github/old-iphone-check.cjs' | tee /tmp/out.txt
           grep -qx "ALL PASS" /tmp/out.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "old-iphone-ios-${{ matrix.ios }}", path: "/tmp/pw/*.png" }
